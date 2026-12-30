@@ -22,7 +22,7 @@ import {
   readStoredMeridianProfile,
   type MeridianProfileState,
 } from './components/WelcomeOnboarding';
-import { auth } from './lib/firebase';
+import { auth, signInWithGoogle } from './lib/firebase';
 import {
   addConversationQueueItem,
   createConversation,
@@ -113,6 +113,8 @@ export default function App({
       setAuthProfileReady(false);
       void (async () => {
         try {
+          await ensureUserProfile(user);
+          if (auth.currentUser?.uid !== user.uid) return;
           const storedProfile = await loadUserProfile(user.uid);
           if (auth.currentUser?.uid !== user.uid) return;
 
@@ -244,6 +246,15 @@ export default function App({
     },
     []
   );
+
+  const handleGoogleAuth = useCallback(async () => {
+    try {
+      await signInWithGoogle();
+      return { valid: true };
+    } catch (error) {
+      return { valid: false, error: getFirebaseAuthErrorMessage(error) };
+    }
+  }, []);
 
   const handleSendFirebaseMessage: NonNullable<MeridianAppShellProps['onSendMessage']> =
     useCallback(
@@ -389,6 +400,7 @@ export default function App({
           <InviteGateWelcome
             isDark={isDark}
             onEmailPasswordAuth={handleEmailPasswordAuth}
+            onGoogleAuth={handleGoogleAuth}
             onEnterApp={handleEnterApp}
             isExiting={isExitingWelcome}
             authRequired

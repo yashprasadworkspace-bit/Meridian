@@ -478,17 +478,29 @@ export async function saveUserProfile(
 export async function ensureUserProfile(user: User): Promise<void> {
   const profileRef = doc(db, 'users', user.uid);
   const existing = await getDoc(profileRef);
-  if (existing.exists()) return;
+  const existingProfile = existing.data();
 
-  await setDoc(profileRef, {
-    uid: user.uid,
-    displayName: user.displayName ?? '',
-    handle: '',
-    photoURL: user.photoURL ?? null,
-    status: '',
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  });
+  await setDoc(
+    profileRef,
+    {
+      uid: user.uid,
+      displayName:
+        typeof existingProfile?.displayName === 'string'
+          ? existingProfile.displayName
+          : user.displayName ?? '',
+      handle: typeof existingProfile?.handle === 'string' ? existingProfile.handle : '',
+      photoURL:
+        existingProfile && 'photoURL' in existingProfile
+          ? typeof existingProfile.photoURL === 'string'
+            ? existingProfile.photoURL
+            : null
+          : user.photoURL ?? null,
+      status: typeof existingProfile?.status === 'string' ? existingProfile.status : '',
+      createdAt: existingProfile?.createdAt ?? serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    },
+    { merge: true }
+  );
 }
 
 export function getFirebaseAuthErrorMessage(error: unknown): string {

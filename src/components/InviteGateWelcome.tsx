@@ -13,6 +13,7 @@ export interface InviteGateWelcomeProps {
     password: string,
     mode: 'sign-in' | 'create-account'
   ) => Promise<{ valid: boolean; error?: string }>;
+  onGoogleAuth: () => Promise<{ valid: boolean; error?: string }>;
   /** Called after Firebase Auth succeeds. */
   onEnterApp: () => void;
   isExiting?: boolean;
@@ -286,6 +287,7 @@ export function InviteGateWelcome({
   onEnterApp,
   isExiting = false,
   authRequired = false,
+  onGoogleAuth,
 }: InviteGateWelcomeProps) {
   const [sheetOpen, setSheetOpen] = useState(authRequired);
   const [authMode, setAuthMode] = useState<'sign-in' | 'create-account'>('sign-in');
@@ -423,6 +425,27 @@ export function InviteGateWelcome({
       triggerError(
         error instanceof Error ? error.message : 'Could not complete sign-in. Please try again.'
       );
+      setIsLoading(false);
+    }
+  };
+
+  const handleGoogleAuth = async () => {
+    if (isLoading) return;
+    setErrorMsg(null);
+    setIsLoading(true);
+    try {
+      const result = await onGoogleAuth();
+      if (!result.valid) {
+        triggerError(result.error ?? 'Google sign-in failed. Please try again.');
+        return;
+      }
+      if (!authRequired) setSheetOpen(false);
+      onEnterApp();
+    } catch (error) {
+      triggerError(
+        error instanceof Error ? error.message : 'Could not complete Google sign-in. Please try again.'
+      );
+    } finally {
       setIsLoading(false);
     }
   };
@@ -645,6 +668,41 @@ export function InviteGateWelcome({
             </div>
 
             <form onSubmit={handleEmailPasswordAuth} className="space-y-3">
+              <button
+                type="button"
+                onClick={() => void handleGoogleAuth()}
+                disabled={isLoading}
+                className="flex h-11 w-full items-center justify-center gap-2.5 rounded-full border border-[#161E2F]/[0.12] bg-white px-4 text-[13.5px] font-semibold text-[#161E2F] transition-colors hover:bg-[#F7F7F7] disabled:opacity-60 dark:border-white/[0.12]"
+              >
+                {isLoading ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <svg aria-hidden="true" viewBox="0 0 24 24" className="h-[18px] w-[18px]">
+                    <path
+                      fill="#4285F4"
+                      d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.44a5.5 5.5 0 0 1-2.39 3.61v2.95h3.88c2.27-2.09 3.56-5.17 3.56-8.8Z"
+                    />
+                    <path
+                      fill="#34A853"
+                      d="M12 24c3.24 0 5.96-1.08 7.95-2.93l-3.88-2.95c-1.08.72-2.46 1.15-4.07 1.15-3.13 0-5.78-2.11-6.73-4.95H1.27v3.04A12 12 0 0 0 12 24Z"
+                    />
+                    <path
+                      fill="#FBBC05"
+                      d="M5.27 14.32a7.2 7.2 0 0 1 0-4.64V6.64H1.27a12 12 0 0 0 0 10.72l4-3.04Z"
+                    />
+                    <path
+                      fill="#EA4335"
+                      d="M12 4.73c1.77 0 3.35.61 4.6 1.82l3.45-3.45A11.54 11.54 0 0 0 12 0 12 12 0 0 0 1.27 6.64l4 3.04C6.22 6.84 8.87 4.73 12 4.73Z"
+                    />
+                  </svg>
+                )}
+                <span>Continue with Google</span>
+              </button>
+              <div className="flex items-center gap-3 py-1 text-[11px] text-[#384358]/70 dark:text-[#B6B0A4]/65">
+                <span className="h-px flex-1 bg-[#161E2F]/10 dark:bg-white/10" />
+                <span>or continue with email</span>
+                <span className="h-px flex-1 bg-[#161E2F]/10 dark:bg-white/10" />
+              </div>
               <label className="block space-y-1.5">
                 <span className={`text-[11px] font-semibold uppercase tracking-wider ${isDark ? 'text-[#B6B0A4]' : 'text-[#384358]'}`}>
                   Email
