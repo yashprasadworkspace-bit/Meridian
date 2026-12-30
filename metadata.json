@@ -1,0 +1,8 @@
+{
+  "name": "Remix Remix Meridian",
+  "description": "Private rooms, real-time calls, and @ultron.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

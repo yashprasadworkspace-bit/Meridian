@@ -1,0 +1,6 @@
+{
+  "/api/spotify/callback/route": "app/api/spotify/callback/route.js",
+  "/api/spotify/login/route": "app/api/spotify/login/route.js",
+  "/api/spotify/me/route": "app/api/spotify/me/route.js",
+  "/page": "app/page.js"
+}
