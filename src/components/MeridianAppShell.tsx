@@ -60,9 +60,11 @@ import {
   X,
 } from 'lucide-react';
 import { FindFriendsModal } from '@/src/components/FindFriendsModal';
+import { FriendPublicStoriesAndStudioCard } from '@/src/components/ProfileAuraStudio';
 import {
   DiscordActivityCard,
   DiscordActivityModal,
+  FriendProfileDrawer,
   FriendsStoriesAndPostsStrip,
   persistDiscordActivity,
   readStoredDiscordActivity,
@@ -156,6 +158,7 @@ import {
   toggleMessageRsvp,
   toggleMessageSplitPaid,
   updateUserActivity,
+  type UserProfileDocument,
 } from '@/src/lib/firebase-data';
 import { resolveEffectiveTheme, type ThemePreference } from '@/src/lib/theme';
 import {
@@ -701,6 +704,7 @@ export function MeridianAppShell({
   const [pollVotes, setPollVotes] = useState<Record<string, number>>({});
   const [specialModalKind, setSpecialModalKind] = useState<SpecialFeatureKind | null>(null);
   const [loungeOpen, setLoungeOpen] = useState(false);
+  const [studioFriend, setStudioFriend] = useState<UserProfileDocument | null>(null);
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const [discordActivity, setDiscordActivity] = useState<DiscordActivityState | null>(() =>
     readStoredDiscordActivity()
@@ -2562,20 +2566,18 @@ export function MeridianAppShell({
                       <Copy className="h-4 w-4 text-[#541a2e] dark:text-[#B6B0A4]" />
                       <span>Copy Invite Code</span>
                     </button>
-                    {onOpenOnboarding && (
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => {
-                          setLeftMenuOpen(false);
-                          onOpenOnboarding();
-                        }}
-                        className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-[13px] text-[#161e2f] transition-colors hover:bg-[#161e2f]/[0.06] dark:text-[#F2F0EC] dark:hover:bg-[#525E66]/35"
-                      >
-                        <Sparkles className="h-4 w-4 text-[#8B5CF6] dark:text-[#06B6D4]" />
-                        <span>Personalize Lounge</span>
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setLeftMenuOpen(false);
+                        setEditProfileOpen(true);
+                      }}
+                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-[13px] text-[#161e2f] transition-colors hover:bg-[#161e2f]/[0.06] dark:text-[#F2F0EC] dark:hover:bg-[#525E66]/35"
+                    >
+                      <Sparkles className="h-4 w-4 text-[#B6B0A4]" />
+                      <span>Personalize Profile</span>
+                    </button>
                     <div className="my-1 h-px bg-[#161e2f]/[0.08] dark:bg-white/[0.10]" />
                     <div className="px-2 py-1.5">
                       <p className="mb-1.5 px-1 text-[10.5px] font-semibold uppercase tracking-wider text-[#384358] dark:text-[#B6B0A4]/75">
@@ -2848,13 +2850,16 @@ export function MeridianAppShell({
                 />
               </div>
 
-              {/* #3 Active Now Strip + Drop-In Lounge Quick Entry */}
+              {/* #3 Active Now Strip + Friend Public Stories Entry */}
               <ActiveNowStrip
                 conversations={conversations}
                 myDisplayName={profile.displayName || profile.name}
                 myInitials={profile.initials}
                 onSelectConversation={(id) => handleSelectConversation(id)}
-                onJoinLounge={() => setLoungeOpen(true)}
+                onJoinLounge={() => {
+                  setDockTab('updates');
+                  showToast('Opened Friend Public Stories & Studio');
+                }}
               />
 
               {/* Chat List Rows (pb-24 keeps bottom items clear of floating bottom dock) */}
@@ -3400,48 +3405,14 @@ export function MeridianAppShell({
                 onNotify={showToast}
               />
 
-              {/* Hero Featured Lounge Card */}
-              <div className="mrdn-row-in relative overflow-hidden rounded-[26px] border border-[#161e2f]/[0.08] bg-white/75 p-4 shadow-sm backdrop-blur-xl dark:border-white/[0.10] dark:bg-[#1B1E23]/92 dark:shadow-[0_14px_38px_rgba(0,0,0,0.35)]">
-                <div className="relative z-10">
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-[#161e2f]/10 bg-[#161e2f]/[0.06] px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#541a2e] dark:border-[#B6B0A4]/25 dark:bg-[#525E66]/45 dark:text-[#B6B0A4]">
-                    <Sparkles className="h-3 w-3" />
-                    Tonight&apos;s Lounge
-                  </span>
-                  <h2
-                    style={{ fontFamily: 'var(--font-display)' }}
-                    className="mt-2.5 text-[19px] font-bold leading-tight tracking-tight text-[#161e2f] dark:text-[#F2F0EC]"
-                  >
-                    Watch, play, and hang out live
-                  </h2>
-                  <p className="mt-1 text-[12px] leading-relaxed text-[#384358] dark:text-[#B6B0A4]">
-                    Launch synced YouTube movie nights, challenge friends to Chess or Tic-Tac-Toe, or snap a 24h merisnap.
-                  </p>
-                  <div className="mt-3.5 flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        triggerHaptic(10);
-                        setWatchOpen(true);
-                      }}
-                      className="mrdn-light-sweep inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#161e2f] px-3.5 text-[12px] font-semibold text-white shadow-sm transition-transform active:scale-[0.96] dark:bg-[#B6B0A4] dark:text-[#1B1E23] dark:hover:bg-[#c7c1b6]"
-                    >
-                      <Play className="h-3.5 w-3.5 fill-current" />
-                      <span>Movie Night</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        triggerHaptic(10);
-                        setLoungeOpen(true);
-                      }}
-                      className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full border border-[#161e2f]/12 bg-white px-3.5 text-[12px] font-semibold text-[#161e2f] transition-colors hover:bg-[#161e2f]/[0.05] active:scale-[0.96] dark:border-white/[0.12] dark:bg-[#2B343B] dark:text-[#F2F0EC] dark:hover:bg-[#525E66]/60"
-                    >
-                      <Headphones className="h-3.5 w-3.5 text-[#059669] dark:text-[#10B981]" />
-                      <span>Join Lounge</span>
-                    </button>
-                  </div>
-                </div>
-              </div>
+              {/* Friend Public Stories & Unique Meridian Profile Studio (replaces Lounge card) */}
+              <FriendPublicStoriesAndStudioCard
+                currentUserId={currentUserId}
+                myDisplayName={profile.displayName || profile.name}
+                onSelectFriend={(friend) => setStudioFriend(friend)}
+                onOpenEditProfile={() => setEditProfileOpen(true)}
+                onNotify={showToast}
+              />
 
               {/* 2x2 Quick-Action Glass Cards */}
               <div className="mrdn-row-in grid grid-cols-2 gap-2.5">
@@ -6267,20 +6238,18 @@ export function MeridianAppShell({
                     <Copy className="h-4 w-4 text-[#541a2e] dark:text-[#B6B0A4]" />
                     <span>Copy Invite</span>
                   </button>
-                  {onOpenOnboarding && (
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setProfileMenuOpen(false);
-                        onOpenOnboarding();
-                      }}
-                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-[13px] text-[#161e2f] transition-colors hover:bg-[#161e2f]/[0.06] dark:text-[#F2F0EC] dark:hover:bg-[#525E66]/35"
-                    >
-                      <Sparkles className="h-4 w-4 text-[#8B5CF6] dark:text-[#06B6D4]" />
-                      <span>Personalize Lounge</span>
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setProfileMenuOpen(false);
+                      setEditProfileOpen(true);
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-[13px] text-[#161e2f] transition-colors hover:bg-[#161e2f]/[0.06] dark:text-[#F2F0EC] dark:hover:bg-[#525E66]/35"
+                  >
+                    <Sparkles className="h-4 w-4 text-[#B6B0A4]" />
+                    <span>Personalize Profile</span>
+                  </button>
                   <button
                     type="button"
                     role="menuitem"
@@ -6956,6 +6925,22 @@ export function MeridianAppShell({
             showToast('Story slide deleted');
           }}
           onClose={() => setActiveStoryId(null)}
+        />
+      )}
+
+      {/* Friend Profile Drawer opened from Public Stories & Studio card */}
+      {studioFriend && (
+        <FriendProfileDrawer
+          friend={studioFriend}
+          currentUserId={currentUserId}
+          onMessageFriend={(person) => handleOpenDirectMessage({ name: person.name })}
+          onChallengeGame={() => {
+            setGamesInitialTab('chess');
+            setGamesOpen(true);
+          }}
+          onInviteWatch={() => setWatchOpen(true)}
+          onNotify={showToast}
+          onClose={() => setStudioFriend(null)}
         />
       )}
 

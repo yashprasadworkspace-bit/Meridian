@@ -53,12 +53,12 @@ export function ActiveNowStrip({
           }}
           className="inline-flex items-center gap-1 rounded-full bg-[#059669]/12 px-2 py-0.5 text-[10px] font-semibold text-[#059669] transition-transform active:scale-[0.95] dark:bg-[#10B981]/18 dark:text-[#10B981]"
         >
-          <Headphones className="h-3 w-3" />
-          <span>Lounge</span>
+          <Sparkles className="h-3 w-3" />
+          <span>Public Stories</span>
         </button>
       </div>
       <div className="no-scrollbar flex items-center gap-3 overflow-x-auto pb-1">
-        {/* Drop-in Lounge tile */}
+        {/* Friend Public Stories tile */}
         <button
           type="button"
           onClick={() => {
@@ -67,12 +67,12 @@ export function ActiveNowStrip({
           }}
           className="flex w-12 shrink-0 flex-col items-center gap-1 text-center transition-transform active:scale-[0.94]"
         >
-          <span className="relative flex h-11 w-11 items-center justify-center rounded-full border border-dashed border-[#10B981]/60 bg-[#10B981]/12 text-[#059669] dark:text-[#10B981]">
-            <Headphones className="h-4 w-4" />
+          <span className="relative flex h-11 w-11 items-center justify-center rounded-full border border-dashed border-[#B6B0A4]/75 bg-[#525E66]/25 text-[#161E2F] dark:text-[#F2F0EC]">
+            <Sparkles className="h-4 w-4 text-[#10B981]" />
             <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-white bg-[#10B981] dark:border-[#2B343B]" />
           </span>
           <span className="w-12 truncate text-[10px] font-medium text-[#161E2F] dark:text-[#F2F0EC]">
-            Lounge
+            Stories
           </span>
         </button>
 

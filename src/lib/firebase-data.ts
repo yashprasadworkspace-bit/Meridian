@@ -54,6 +54,11 @@ export interface UserProfileDocument {
   avatarTone?: string;
   hobbies?: string[];
   customNote?: string;
+  moodAura?: string;
+  bestTime?: string;
+  replyStyle?: string;
+  signatureTitle?: string;
+  icebreaker?: string;
   activity?: UserProfileActivity | null;
   createdAt?: unknown;
 }
@@ -436,6 +441,11 @@ export async function listDirectoryUsers(
         ? data.hobbies.filter((h): h is string => typeof h === 'string')
         : undefined,
       customNote: typeof data.customNote === 'string' ? data.customNote : undefined,
+      moodAura: typeof data.moodAura === 'string' ? data.moodAura : undefined,
+      bestTime: typeof data.bestTime === 'string' ? data.bestTime : undefined,
+      replyStyle: typeof data.replyStyle === 'string' ? data.replyStyle : undefined,
+      signatureTitle: typeof data.signatureTitle === 'string' ? data.signatureTitle : undefined,
+      icebreaker: typeof data.icebreaker === 'string' ? data.icebreaker : undefined,
       activity:
         data.activity &&
         typeof data.activity === 'object' &&
@@ -773,6 +783,28 @@ export async function saveUserProfile(
     },
     { merge: true }
   );
+}
+
+export async function updateUserProfileExtras(
+  uid: string,
+  extras: Partial<
+    Pick<
+      UserProfileDocument,
+      'moodAura' | 'bestTime' | 'replyStyle' | 'signatureTitle' | 'icebreaker'
+    >
+  >
+): Promise<void> {
+  if (!uid) return;
+  const payload: Record<string, unknown> = {
+    uid,
+    updatedAt: serverTimestamp(),
+  };
+  if (extras.moodAura !== undefined) payload.moodAura = extras.moodAura;
+  if (extras.bestTime !== undefined) payload.bestTime = extras.bestTime;
+  if (extras.replyStyle !== undefined) payload.replyStyle = extras.replyStyle;
+  if (extras.signatureTitle !== undefined) payload.signatureTitle = extras.signatureTitle.trim();
+  if (extras.icebreaker !== undefined) payload.icebreaker = extras.icebreaker.trim();
+  await setDoc(doc(db, 'users', uid), payload, { merge: true });
 }
 
 export async function updateUserActivity(

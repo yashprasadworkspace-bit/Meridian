@@ -24,6 +24,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import { getMoodAuraMeta } from '@/src/components/ProfileAuraStudio';
 import {
   MonogramBadge,
   getMonogramInitials,
@@ -625,7 +626,8 @@ export function FriendProfileDrawer({
   );
 
   const banner = getBannerPreset(friend.bannerPreset);
-  const accentHex = friend.accentColor || '#B6B0A4';
+  const aura = getMoodAuraMeta(friend.moodAura);
+  const accentHex = friend.accentColor || aura.color || '#B6B0A4';
   const avatarTone = normalizeProfileTone(friend.avatarTone, 'amber');
   const hobbies = friend.hobbies ?? [];
   const safeLink = safeExternalUrl(friend.link);
@@ -700,7 +702,7 @@ export function FriendProfileDrawer({
           <div className="mb-2.5 flex items-end justify-between gap-3">
             <div className="relative -mt-9 inline-flex rounded-full bg-white p-[3px] shadow-lg dark:bg-[#2B343B]">
               <span
-                style={{ boxShadow: `0 0 0 2.5px ${accentHex}` }}
+                style={{ boxShadow: friend.moodAura ? aura.glowShadow : `0 0 0 2.5px ${accentHex}` }}
                 className="rounded-full"
               >
                 <MonogramBadge
@@ -742,7 +744,7 @@ export function FriendProfileDrawer({
 
           {/* Identity Block */}
           <div className="mb-3">
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               <h3
                 style={{ fontFamily: 'var(--font-display)' }}
                 className="truncate text-[18px] font-bold leading-tight"
@@ -754,7 +756,43 @@ export function FriendProfileDrawer({
                 style={{ backgroundColor: accentHex }}
                 className="h-2 w-2 shrink-0 rounded-full"
               />
+              {friend.signatureTitle && (
+                <span
+                  style={{ color: aura.color }}
+                  className="rounded-full border border-white/[0.10] bg-[#1B1E23]/80 px-2 py-0.5 text-[9.5px] font-semibold"
+                >
+                  {friend.signatureTitle}
+                </span>
+              )}
             </div>
+
+            {(friend.bestTime || friend.replyStyle || friend.moodAura) && (
+              <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[10px]">
+                {friend.moodAura && (
+                  <span
+                    style={{ color: aura.color }}
+                    className="inline-flex items-center gap-1 rounded-full bg-[#161E2F]/[0.06] px-2 py-0.5 font-semibold dark:bg-[#1B1E23]"
+                  >
+                    <span
+                      style={{ backgroundColor: aura.color }}
+                      className="h-1.5 w-1.5 rounded-full"
+                    />
+                    {aura.label} Aura
+                  </span>
+                )}
+                {friend.bestTime && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#161E2F]/[0.06] px-2 py-0.5 font-medium text-[#384358] dark:bg-[#1B1E23] dark:text-[#B6B0A4]">
+                    <Clock className="h-2.5 w-2.5 text-[#10B981]" />
+                    {friend.bestTime}
+                  </span>
+                )}
+                {friend.replyStyle && (
+                  <span className="rounded-full bg-[#161E2F]/[0.06] px-2 py-0.5 font-medium text-[#384358] dark:bg-[#1B1E23] dark:text-[#B6B0A4]">
+                    {friend.replyStyle}
+                  </span>
+                )}
+              </div>
+            )}
 
             <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] text-[#384358] dark:text-[#B6B0A4]">
               <span>{friend.handle ? `@${friend.handle}` : 'Meridian Member'}</span>
@@ -801,8 +839,36 @@ export function FriendProfileDrawer({
             )}
           </div>
 
-          {/* Live Rich Presence Activity */}
+            {/* Live Rich Presence Activity */}
           {friend.activity && <FriendActivityPreview activity={friend.activity} />}
+
+          {/* One-Tap Icebreaker Starter */}
+          {friend.icebreaker && (
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic(8);
+                onMessageFriend({
+                  name: friend.handle ? `@${friend.handle}` : friend.displayName,
+                });
+                onNotify(`Icebreaker ready for ${friend.displayName}!`);
+                onClose();
+              }}
+              className="mb-3 flex w-full items-center justify-between gap-2 rounded-2xl border border-[#161E2F]/[0.08] bg-[#161E2F]/[0.04] px-3 py-2 text-left transition-transform active:scale-[0.98] dark:border-white/[0.08] dark:bg-[#1B1E23]"
+            >
+              <div className="min-w-0">
+                <p className="text-[9.5px] font-semibold uppercase tracking-[0.1em] text-[#384358] dark:text-[#B6B0A4]">
+                  Ask me about
+                </p>
+                <p className="truncate text-[12px] font-medium text-[#161E2F] dark:text-[#F2F0EC]">
+                  &ldquo;{friend.icebreaker}&rdquo;
+                </p>
+              </div>
+              <span className="shrink-0 rounded-full bg-[#161E2F] px-2.5 py-1 text-[10px] font-semibold text-white dark:bg-[#B6B0A4] dark:text-[#1B1E23]">
+                Reply
+              </span>
+            </button>
+          )}
 
           {/* Quick Action Buttons */}
           <div className="mb-3 grid grid-cols-4 gap-1.5">
