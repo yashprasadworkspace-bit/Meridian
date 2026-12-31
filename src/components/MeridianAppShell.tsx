@@ -47,12 +47,14 @@ import {
   Trophy,
   Tv,
   User,
+  UserPlus,
   Users,
   Video,
   Volume2,
   VolumeX,
   X,
 } from 'lucide-react';
+import { FindFriendsModal } from '@/src/components/FindFriendsModal';
 import { LiveCameraModal, type LiveCameraResult } from '@/src/components/LiveCameraModal';
 import { MeridianCallOverlay } from '@/src/components/MeridianCallOverlay';
 import { MeridianLogo } from '@/src/components/MeridianLogo';
@@ -617,6 +619,11 @@ export function MeridianAppShell({
   const [noteModalOpen, setNoteModalOpen] = useState(false);
   const [noteDraft, setNoteDraft] = useState('');
   const [noteVibeId, setNoteVibeId] = useState('vibing');
+  const [findFriendsOpen, setFindFriendsOpen] = useState(false);
+  const [pollModalOpen, setPollModalOpen] = useState(false);
+  const [pollQuestion, setPollQuestion] = useState('');
+  const [pollOptions, setPollOptions] = useState<string[]>(['Yes, let us do it', 'Maybe later']);
+  const [pollVotes, setPollVotes] = useState<Record<string, number>>({});
   const [miniPlayer, setMiniPlayer] = useState<{
     kind: 'music' | 'watch';
     title: string;
@@ -837,6 +844,14 @@ export function MeridianAppShell({
         setNoteModalOpen(false);
         return;
       }
+      if (findFriendsOpen) {
+        setFindFriendsOpen(false);
+        return;
+      }
+      if (pollModalOpen) {
+        setPollModalOpen(false);
+        return;
+      }
       if (createModalState.open) {
         setCreateModalState((prev) => ({ ...prev, open: false }));
         return;
@@ -915,6 +930,7 @@ export function MeridianAppShell({
     composerPlusOpen,
     createModalState.open,
     editProfileOpen,
+    findFriendsOpen,
     gamesOpen,
     leftMenuOpen,
     lightboxState,
@@ -923,6 +939,7 @@ export function MeridianAppShell({
     noteModalOpen,
     openMsgMenuId,
     passcodeModalState.open,
+    pollModalOpen,
     profileMenuOpen,
     reactionPickerMsgId,
     rightMenuOpen,
@@ -2332,6 +2349,19 @@ export function MeridianAppShell({
               <button
                 type="button"
                 onClick={() => {
+                  triggerHaptic(8);
+                  setFindFriendsOpen(true);
+                }}
+                aria-label="Add or invite friends"
+                title="Add / Invite Friends"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/90 bg-white/85 text-[#161e2f] shadow-[0_10px_30px_rgba(22,30,47,0.14)] backdrop-blur-2xl transition-[transform,background-color,border-color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-white/95 active:scale-[0.95] dark:border-[#B6B0A4]/18 dark:bg-[#1B1E23]/88 dark:text-[#F2F0EC] dark:shadow-2xl dark:hover:bg-[#525E66]/55"
+              >
+                <UserPlus className="h-[16px] w-[16px]" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
                   setLeftSearchOpen((prev) => !prev);
                   if (leftSearchOpen) setLeftSearchQuery('');
                 }}
@@ -3393,11 +3423,14 @@ export function MeridianAppShell({
                 </div>
                 <button
                   type="button"
-                  onClick={() => void handleCopyInvite()}
+                  onClick={() => {
+                    triggerHaptic(8);
+                    setFindFriendsOpen(true);
+                  }}
                   className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-[#161e2f] px-3.5 text-[11.5px] font-semibold text-white transition-transform active:scale-[0.95] dark:bg-[#B6B0A4] dark:text-[#1B1E23] dark:hover:bg-[#c7c1b6]"
                 >
-                  <Copy className="h-3 w-3" />
-                  <span>{inviteCopied ? 'Copied' : 'Invite'}</span>
+                  <UserPlus className="h-3.5 w-3.5" />
+                  <span>Add / Invite</span>
                 </button>
               </div>
 
@@ -4281,10 +4314,10 @@ export function MeridianAppShell({
                       ) : msg.isOutgoing ? (
                         <div className="flex w-full flex-col items-end gap-1">
                           <div className="flex w-full items-end justify-end gap-2.5">
-                            {/* Compact inline ... trigger (never shrinks bubble below max-w-[72%]) */}
+                            {/* Compact inline ... trigger cleanly spaced outside bubble */}
                             <div
                               onClick={(e) => e.stopPropagation()}
-                              className={`relative shrink-0 self-center transition-opacity duration-150 ${
+                              className={`relative mr-1.5 shrink-0 self-center transition-opacity duration-150 ${
                                 menuOpen
                                   ? 'opacity-100'
                                   : 'opacity-70 lg:opacity-0 lg:group-hover/msg:opacity-100 focus-within:opacity-100'
@@ -4579,6 +4612,75 @@ export function MeridianAppShell({
                                 (() => {
                                   const isWatchInvite = /^Started a Watch-Together room/i.test(msg.text);
                                   const isGameInvite = /^Invited you to Play Game/i.test(msg.text);
+                                  const isPollMsg = /^\[POLL\]\s*/i.test(msg.text);
+                                  if (isPollMsg) {
+                                    const parts = msg.text.replace(/^\[POLL\]\s*/i, '').split('|').map((p) => p.trim()).filter(Boolean);
+                                    const q = parts[0] || 'Quick Poll';
+                                    const opts = parts.slice(1);
+                                    const myVoteIdx = pollVotes[msg.id];
+                                    const hasVoted = typeof myVoteIdx === 'number';
+                                    return (
+                                      <div className="w-[248px] max-w-full rounded-2xl border border-[#161E2F]/15 bg-white/85 p-3.5 text-left text-[#161E2F] shadow-[0_6px_18px_rgba(22,30,47,0.12)] backdrop-blur-xl dark:border-[#B6B0A4]/30 dark:bg-[#1B1E23] dark:text-[#F2F0EC]">
+                                        <div className="mb-1.5 flex items-center justify-between gap-2">
+                                          <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#541a2e] dark:text-[#B6B0A4]">
+                                            <ListChecks className="h-3.5 w-3.5" />
+                                            Quick Poll
+                                          </span>
+                                          <span className="font-mono text-[10px] text-[#384358] dark:text-[#B6B0A4]">
+                                            {hasVoted ? '1 vote' : 'Tap to vote'}
+                                          </span>
+                                        </div>
+                                        <p className="text-[13px] font-semibold leading-snug text-[#161E2F] dark:text-[#F2F0EC]">
+                                          {q}
+                                        </p>
+                                        <div className="mt-2.5 space-y-1.5">
+                                          {opts.map((opt, idx) => {
+                                            const picked = myVoteIdx === idx;
+                                            const pct = picked ? 100 : 0;
+                                            return (
+                                              <button
+                                                key={`${opt}-${idx}`}
+                                                type="button"
+                                                onClick={() => {
+                                                  triggerHaptic(8);
+                                                  setPollVotes((prev) => ({ ...prev, [msg.id]: idx }));
+                                                }}
+                                                className={`relative w-full overflow-hidden rounded-xl border px-3 py-2 text-left text-[12px] font-medium transition-colors ${
+                                                  picked
+                                                    ? 'border-[#161E2F]/40 bg-[#161E2F]/10 text-[#161E2F] dark:border-[#B6B0A4]/60 dark:bg-[#525E66]/45 dark:text-[#F2F0EC]'
+                                                    : 'border-[#161E2F]/10 bg-white/60 text-[#384358] hover:border-[#161E2F]/25 dark:border-white/[0.08] dark:bg-[#2B343B]/70 dark:text-[#B6B0A4] dark:hover:text-[#F2F0EC]'
+                                                }`}
+                                              >
+                                                {hasVoted && (
+                                                  <span
+                                                    aria-hidden="true"
+                                                    style={{ width: `${pct}%` }}
+                                                    className="pointer-events-none absolute inset-y-0 left-0 bg-[#161E2F]/10 transition-[width] duration-300 dark:bg-[#B6B0A4]/20"
+                                                  />
+                                                )}
+                                                <span className="relative z-10 flex items-center justify-between gap-2">
+                                                  <span className="truncate">{opt}</span>
+                                                  {hasVoted && (
+                                                    <span className="shrink-0 font-mono text-[10.5px] tabular-nums">
+                                                      {pct}%
+                                                    </span>
+                                                  )}
+                                                </span>
+                                              </button>
+                                            );
+                                          })}
+                                        </div>
+                                        <span className="mt-2 flex items-center justify-end gap-1 text-[10px] tabular-nums opacity-70">
+                                          <span>{formatExactTime(msg.timestamp)}</span>
+                                          {msg.deliveryState === 'seen' || msg.read ? (
+                                            <CheckCheck className="h-3 w-3 text-[#34D399]" />
+                                          ) : (
+                                            <Check className="h-3 w-3 opacity-85" />
+                                          )}
+                                        </span>
+                                      </div>
+                                    );
+                                  }
                                   if (isWatchInvite || isGameInvite) {
                                     return (
                                       <div
@@ -5044,27 +5146,89 @@ export function MeridianAppShell({
                                     </span>
                                   </div>
                                 ) : msg.text ? (
-                                  <div
-                                    onClick={() => handleMessageDoubleTap(msg.id)}
-                                    className={`relative w-full cursor-pointer break-words [overflow-wrap:anywhere] rounded-2xl border border-[#161e2f]/[0.08] bg-white/80 ${bubblePadClass} ${msgTextClass} text-[#161e2f] shadow-[0_6px_18px_rgba(22,30,47,0.08)] backdrop-blur-xl dark:border-white/[0.10] dark:bg-[#2B343B]/80 dark:text-[#F2F0EC] dark:shadow-[0_6px_18px_rgba(0,0,0,0.2)]`}
-                                  >
-                                    {heartBurstMsgId === msg.id && (
-                                      <span
-                                        key={heartBurstKey}
-                                        className="mrdn-burst-pop pointer-events-none absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2 text-3xl"
+                                  (() => {
+                                    const isPollMsg = /^\[POLL\]\s*/i.test(msg.text);
+                                    if (isPollMsg) {
+                                      const parts = msg.text.replace(/^\[POLL\]\s*/i, '').split('|').map((p) => p.trim()).filter(Boolean);
+                                      const q = parts[0] || 'Quick Poll';
+                                      const opts = parts.slice(1);
+                                      const myVoteIdx = pollVotes[msg.id];
+                                      const hasVoted = typeof myVoteIdx === 'number';
+                                      return (
+                                        <div className="w-[248px] max-w-full rounded-2xl border border-[#161e2f]/[0.08] bg-white/85 p-3.5 text-left text-[#161E2F] shadow-[0_6px_18px_rgba(22,30,47,0.08)] backdrop-blur-xl dark:border-white/[0.10] dark:bg-[#2B343B]/90 dark:text-[#F2F0EC]">
+                                          <div className="mb-1.5 flex items-center justify-between gap-2">
+                                            <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#541a2e] dark:text-[#B6B0A4]">
+                                              <ListChecks className="h-3.5 w-3.5" />
+                                              Quick Poll
+                                            </span>
+                                            <span className="font-mono text-[10px] text-[#384358] dark:text-[#B6B0A4]">
+                                              {hasVoted ? '1 vote' : 'Tap to vote'}
+                                            </span>
+                                          </div>
+                                          <p className="text-[13px] font-semibold leading-snug">{q}</p>
+                                          <div className="mt-2.5 space-y-1.5">
+                                            {opts.map((opt, idx) => {
+                                              const picked = myVoteIdx === idx;
+                                              const pct = picked ? 100 : 0;
+                                              return (
+                                                <button
+                                                  key={`${opt}-${idx}`}
+                                                  type="button"
+                                                  onClick={() => {
+                                                    triggerHaptic(8);
+                                                    setPollVotes((prev) => ({ ...prev, [msg.id]: idx }));
+                                                  }}
+                                                  className={`relative w-full overflow-hidden rounded-xl border px-3 py-2 text-left text-[12px] font-medium transition-colors ${
+                                                    picked
+                                                      ? 'border-[#161E2F]/40 bg-[#161E2F]/10 text-[#161E2F] dark:border-[#B6B0A4]/60 dark:bg-[#525E66]/45 dark:text-[#F2F0EC]'
+                                                      : 'border-[#161E2F]/10 bg-white/60 text-[#384358] dark:border-white/[0.08] dark:bg-[#1B1E23]/80 dark:text-[#B6B0A4]'
+                                                  }`}
+                                                >
+                                                  {hasVoted && (
+                                                    <span
+                                                      aria-hidden="true"
+                                                      style={{ width: `${pct}%` }}
+                                                      className="pointer-events-none absolute inset-y-0 left-0 bg-[#161E2F]/10 transition-[width] duration-300 dark:bg-[#B6B0A4]/20"
+                                                    />
+                                                  )}
+                                                  <span className="relative z-10 flex items-center justify-between gap-2">
+                                                    <span className="truncate">{opt}</span>
+                                                    {hasVoted && <span className="shrink-0 font-mono text-[10.5px] tabular-nums">{pct}%</span>}
+                                                  </span>
+                                                </button>
+                                              );
+                                            })}
+                                          </div>
+                                          <span className="mt-2 flex items-center justify-end gap-1 text-[10px] tabular-nums opacity-65">
+                                            <span>{formatExactTime(msg.timestamp)}</span>
+                                          </span>
+                                        </div>
+                                      );
+                                    }
+                                    return (
+                                      <div
+                                        onClick={() => handleMessageDoubleTap(msg.id)}
+                                        className={`relative w-full cursor-pointer break-words [overflow-wrap:anywhere] rounded-2xl border border-[#161e2f]/[0.08] bg-white/80 ${bubblePadClass} ${msgTextClass} text-[#161e2f] shadow-[0_6px_18px_rgba(22,30,47,0.08)] backdrop-blur-xl dark:border-white/[0.10] dark:bg-[#2B343B]/80 dark:text-[#F2F0EC] dark:shadow-[0_6px_18px_rgba(0,0,0,0.2)]`}
                                       >
-                                        ❤️
-                                      </span>
-                                    )}
-                                    <p>{renderMessageWithMentions(msg.text, accentMeta.mentionClass)}</p>
-                                    <span
-                                      title={formatExactDateTime(msg.timestamp)}
-                                      className="mt-1 flex items-center justify-end gap-1 text-[10px] tabular-nums opacity-65"
-                                    >
-                                      <span>{formatExactTime(msg.timestamp)}</span>
-                                      {msg.edited && <span>(edited)</span>}
-                                    </span>
-                                  </div>
+                                        {heartBurstMsgId === msg.id && (
+                                          <span
+                                            key={heartBurstKey}
+                                            className="mrdn-burst-pop pointer-events-none absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2 text-3xl"
+                                          >
+                                            ❤️
+                                          </span>
+                                        )}
+                                        <p>{renderMessageWithMentions(msg.text, accentMeta.mentionClass)}</p>
+                                        <span
+                                          title={formatExactDateTime(msg.timestamp)}
+                                          className="mt-1 flex items-center justify-end gap-1 text-[10px] tabular-nums opacity-65"
+                                        >
+                                          <span>{formatExactTime(msg.timestamp)}</span>
+                                          {msg.edited && <span>(edited)</span>}
+                                        </span>
+                                      </div>
+                                    );
+                                  })()
                                 ) : null}
 
                                 {msg.gameInvite && (
@@ -5376,6 +5540,25 @@ export function MeridianAppShell({
               </div>
             )}
 
+            {/* Smart One-Tap Quick-Reply Chips (only when composer is empty and idle) */}
+            {hasActiveConversation && !draft.trim() && !isRecordingVoice && !replyingTo && (
+              <div className="no-scrollbar mb-2 flex items-center gap-1.5 overflow-x-auto px-0.5">
+                {['Sounds good!', 'On my way', 'Watch something?', "Let's play!"].map((chip) => (
+                  <button
+                    key={chip}
+                    type="button"
+                    onClick={() => {
+                      triggerHaptic(8);
+                      appendOutgoingMessage(activeConversation.id, { text: chip }, chip);
+                    }}
+                    className="shrink-0 rounded-full border border-[#161e2f]/[0.08] bg-white/75 px-3 py-1 text-[11.5px] font-medium text-[#161e2f] shadow-sm backdrop-blur-md transition-[transform,background-color] active:scale-[0.95] hover:bg-white dark:border-white/[0.10] dark:bg-[#2B343B]/90 dark:text-[#F2F0EC] dark:hover:bg-[#525E66]/70"
+                  >
+                    {chip}
+                  </button>
+                ))}
+              </div>
+            )}
+
             <form onSubmit={handleSendText} className="flex items-center gap-2 sm:gap-2.5">
               <div
                 className={`flex h-[50px] min-w-0 flex-1 items-center gap-2 self-center rounded-full border pl-3.5 pr-1.5 backdrop-blur-xl transition-[transform,opacity,border-color] duration-200 focus-within:ring-1 sm:gap-2.5 sm:pl-4 sm:pr-2 ${
@@ -5568,6 +5751,22 @@ export function MeridianAppShell({
                     >
                       <Gamepad2 className="h-4 w-4 text-[#059669] dark:text-[#10B981]" />
                       <span>Play Game</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setComposerPlusOpen(false);
+                        if (!hasActiveConversation) return;
+                        triggerHaptic(8);
+                        setPollQuestion('');
+                        setPollOptions(['Yes, let us do it', 'Maybe later']);
+                        setPollModalOpen(true);
+                      }}
+                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-[13px] text-[#161e2f] transition-colors hover:bg-[#161e2f]/[0.06] dark:text-[#F2F0EC] dark:hover:bg-[#525E66]/35"
+                    >
+                      <ListChecks className="h-4 w-4 text-[#541a2e] dark:text-[#B6B0A4]" />
+                      <span>Quick Poll</span>
                     </button>
                   </div>
                 )}
@@ -6367,6 +6566,136 @@ export function MeridianAppShell({
           }}
           onClose={() => setActiveStoryId(null)}
         />
+      )}
+
+      {/* Instagram-style Find & Invite Friends Modal */}
+      {findFriendsOpen && (
+        <FindFriendsModal
+          currentUserId={currentUserId}
+          myDisplayName={profile.displayName || profile.name}
+          myHandle={profile.handle}
+          onStartDm={(person) => handleOpenDirectMessage({ name: person.name })}
+          onNotify={showToast}
+          onClose={() => setFindFriendsOpen(false)}
+        />
+      )}
+
+      {/* Quick Poll Composer Modal */}
+      {pollModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Create quick poll"
+          onClick={() => setPollModalOpen(false)}
+          className="mrdn-backdrop-in fixed inset-0 z-50 flex items-end justify-center bg-[#1B1E23]/75 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+        >
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const q = pollQuestion.trim();
+              const opts = pollOptions.map((o) => o.trim()).filter(Boolean);
+              if (!q || opts.length < 2 || !hasActiveConversation) return;
+              const encoded = `[POLL] ${q} | ${opts.join(' | ')}`;
+              triggerHaptic(10);
+              appendOutgoingMessage(activeConversation.id, { text: encoded }, `Poll: ${q}`);
+              setPollModalOpen(false);
+              showToast('Poll posted');
+            }}
+            onClick={(e) => e.stopPropagation()}
+            className="mrdn-sheet-up w-full max-w-[390px] rounded-t-[28px] border border-white/70 bg-white p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-[#161E2F] shadow-2xl dark:border-white/[0.12] dark:bg-[#2B343B] dark:text-[#F2F0EC] sm:rounded-[28px] sm:pb-5"
+          >
+            <div className="mb-3 flex items-center justify-between">
+              <div>
+                <h3
+                  style={{ fontFamily: 'var(--font-display)' }}
+                  className="text-[16px] font-bold text-[#161E2F] dark:text-[#F2F0EC]"
+                >
+                  Create Quick Poll
+                </h3>
+                <p className="text-[11.5px] text-[#384358] dark:text-[#B6B0A4]">
+                  Ask a question right inside {activeConversation.name}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPollModalOpen(false)}
+                aria-label="Close poll modal"
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-[#161E2F]/[0.07] text-[#384358] dark:bg-[#1B1E23] dark:text-[#B6B0A4]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="mb-2.5 flex flex-wrap gap-1.5">
+              {[
+                { q: 'Movie night tonight?', opts: ['Action', 'Sci-Fi', 'Comedy'] },
+                { q: 'Quick game?', opts: ['Chess', 'Tic-Tac-Toe', 'RPS'] },
+              ].map((preset) => (
+                <button
+                  key={preset.q}
+                  type="button"
+                  onClick={() => {
+                    setPollQuestion(preset.q);
+                    setPollOptions(preset.opts);
+                  }}
+                  className="rounded-full border border-[#161E2F]/10 bg-[#161E2F]/[0.04] px-2.5 py-1 text-[11px] font-medium text-[#384358] dark:border-white/[0.10] dark:bg-[#1B1E23] dark:text-[#B6B0A4]"
+                >
+                  {preset.q}
+                </button>
+              ))}
+            </div>
+            <input
+              type="text"
+              autoFocus
+              value={pollQuestion}
+              onChange={(e) => setPollQuestion(e.target.value)}
+              placeholder="Ask a question..."
+              className="mb-2.5 h-10 w-full rounded-xl border border-[#161E2F]/[0.10] bg-[#161E2F]/[0.04] px-3 text-[13.5px] text-[#161E2F] outline-none placeholder:text-[#384358]/60 dark:border-white/[0.12] dark:bg-[#1B1E23] dark:text-[#F2F0EC] dark:placeholder:text-[#B6B0A4]/55"
+            />
+            <div className="space-y-2">
+              {pollOptions.map((opt, idx) => (
+                <div key={idx} className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={opt}
+                    onChange={(e) =>
+                      setPollOptions((prev) =>
+                        prev.map((val, i) => (i === idx ? e.target.value : val))
+                      )
+                    }
+                    placeholder={`Option ${idx + 1}`}
+                    className="h-9 min-w-0 flex-1 rounded-xl border border-[#161E2F]/[0.10] bg-[#161E2F]/[0.04] px-3 text-[13px] text-[#161E2F] outline-none placeholder:text-[#384358]/60 dark:border-white/[0.10] dark:bg-[#1B1E23] dark:text-[#F2F0EC] dark:placeholder:text-[#B6B0A4]/55"
+                  />
+                  {pollOptions.length > 2 && (
+                    <button
+                      type="button"
+                      onClick={() => setPollOptions((prev) => prev.filter((_, i) => i !== idx))}
+                      aria-label="Remove option"
+                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#384358] dark:text-[#B6B0A4]"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+              ))}
+              {pollOptions.length < 4 && (
+                <button
+                  type="button"
+                  onClick={() => setPollOptions((prev) => [...prev, ''])}
+                  className="text-[11.5px] font-semibold text-[#541a2e] dark:text-[#B6B0A4]"
+                >
+                  + Add option
+                </button>
+              )}
+            </div>
+            <button
+              type="submit"
+              disabled={!pollQuestion.trim() || pollOptions.filter((o) => o.trim()).length < 2}
+              className="mt-4 flex h-11 w-full items-center justify-center rounded-full bg-[#161E2F] text-[13.5px] font-semibold text-white transition-transform active:scale-[0.98] disabled:opacity-40 dark:bg-[#B6B0A4] dark:text-[#1B1E23]"
+            >
+              Send Poll
+            </button>
+          </form>
+        </div>
       )}
 
       {/* Live Circle Note Composer Modal */}

@@ -374,6 +374,37 @@ async function findUserByHandle(handle: string): Promise<UserProfileDocument | n
   return match ? ({ uid: match.id, ...match.data() } as UserProfileDocument) : null;
 }
 
+export async function listDirectoryUsers(
+  currentUserId: string,
+  searchTerm = '',
+  maxResults = 20
+): Promise<UserProfileDocument[]> {
+  if (!currentUserId) return [];
+  const snap = await getDocs(query(collection(db, 'users'), limit(50)));
+  const q = searchTerm.trim().replace(/^@+/, '').toLowerCase();
+  const users: UserProfileDocument[] = [];
+  for (const docSnap of snap.docs) {
+    if (docSnap.id === currentUserId) continue;
+    const data = docSnap.data() as Partial<UserProfileDocument>;
+    const displayName = typeof data.displayName === 'string' ? data.displayName.trim() : '';
+    const handle = typeof data.handle === 'string' ? data.handle.trim() : '';
+    if (!displayName && !handle) continue;
+    if (q) {
+      const hay = `${displayName} ${handle}`.toLowerCase();
+      if (!hay.includes(q)) continue;
+    }
+    users.push({
+      uid: docSnap.id,
+      displayName: displayName || handle || 'Meridian User',
+      handle,
+      photoURL: typeof data.photoURL === 'string' ? data.photoURL : null,
+      status: typeof data.status === 'string' ? data.status : '',
+    });
+    if (users.length >= maxResults) break;
+  }
+  return users.sort((a, b) => a.displayName.localeCompare(b.displayName));
+}
+
 export async function sendConversationMessage(
   conversationId: string,
   message: MessageWrite
