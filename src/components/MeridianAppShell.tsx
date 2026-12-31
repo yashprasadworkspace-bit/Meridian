@@ -355,12 +355,12 @@ interface LiveCircleNote {
 }
 
 const LIVE_NOTE_VIBES: { id: string; emoji: string; label: string; glow: string }[] = [
-  { id: 'vibing', emoji: '✨', label: 'Vibing', glow: 'from-violet-500/35 to-cyan-400/20' },
-  { id: 'watching', emoji: '🍿', label: 'Watching', glow: 'from-rose-500/35 to-amber-400/20' },
-  { id: 'gaming', emoji: '🎮', label: 'Gaming', glow: 'from-emerald-500/35 to-teal-400/20' },
-  { id: 'music', emoji: '🎧', label: 'Music', glow: 'from-[#1DB954]/35 to-emerald-400/20' },
-  { id: 'coffee', emoji: '☕', label: 'Coffee', glow: 'from-amber-500/35 to-orange-400/20' },
-  { id: 'latenight', emoji: '🌙', label: 'Late night', glow: 'from-indigo-500/35 to-purple-500/20' },
+  { id: 'vibing', emoji: 'âœ¨', label: 'Vibing', glow: 'from-violet-500/35 to-cyan-400/20' },
+  { id: 'watching', emoji: 'ðŸ¿', label: 'Watching', glow: 'from-rose-500/35 to-amber-400/20' },
+  { id: 'gaming', emoji: 'ðŸŽ®', label: 'Gaming', glow: 'from-emerald-500/35 to-teal-400/20' },
+  { id: 'music', emoji: 'ðŸŽ§', label: 'Music', glow: 'from-[#1DB954]/35 to-emerald-400/20' },
+  { id: 'coffee', emoji: 'â˜•', label: 'Coffee', glow: 'from-amber-500/35 to-orange-400/20' },
+  { id: 'latenight', emoji: 'ðŸŒ™', label: 'Late night', glow: 'from-indigo-500/35 to-purple-500/20' },
 ];
 
 function readStoredLiveNote(): LiveCircleNote | null {
@@ -371,7 +371,7 @@ function readStoredLiveNote(): LiveCircleNote | null {
     const parsed = JSON.parse(raw) as Partial<LiveCircleNote>;
     if (typeof parsed.text !== 'string' || !parsed.text.trim()) return null;
     return {
-      emoji: typeof parsed.emoji === 'string' ? parsed.emoji : '✨',
+      emoji: typeof parsed.emoji === 'string' ? parsed.emoji : 'âœ¨',
       label: typeof parsed.label === 'string' ? parsed.label : 'Vibing',
       text: parsed.text.trim().slice(0, 60),
       updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : nowISO(),
@@ -791,7 +791,7 @@ export function MeridianAppShell({
           id: `pop-${Date.now()}`,
           kind: 'voice',
           senderName: sender,
-          text: 'Incoming voice call · Encrypted',
+          text: 'Incoming voice call Â· Encrypted',
           conversationId: sampleConv?.id,
         });
       } else {
@@ -799,7 +799,7 @@ export function MeridianAppShell({
           id: `pop-${Date.now()}`,
           kind: 'video',
           senderName: sender,
-          text: 'Incoming video call · HD preview',
+          text: 'Incoming video call Â· HD preview',
           conversationId: sampleConv?.id,
         });
       }
@@ -2097,7 +2097,7 @@ export function MeridianAppShell({
       lastMsgTapRef.current = { id: '', at: 0 };
       setHeartBurstMsgId(msgId);
       setHeartBurstKey((k) => k + 1);
-      handleToggleReaction(msgId, '❤️');
+      handleToggleReaction(msgId, 'â¤ï¸');
       window.setTimeout(() => {
         setHeartBurstMsgId((cur) => (cur === msgId ? null : cur));
       }, 780);
@@ -2222,7 +2222,7 @@ export function MeridianAppShell({
       }
       setStoryJustPublished(true);
       window.setTimeout(() => setStoryJustPublished(false), 2200);
-      showToast('Story published · Saved to archive');
+      showToast('Story published Â· Saved to archive');
     } else {
       appendOutgoingMessage(
         activeConversation.id,
@@ -3282,7 +3282,7 @@ export function MeridianAppShell({
                                       title={`${conv.streakDays}-day hangout streak`}
                                       className="inline-flex shrink-0 items-center rounded-full border border-[#ffa586]/50 bg-[#ffa586]/25 px-1.5 py-[1px] font-mono text-[9.5px] font-semibold tabular-nums text-[#541a2e] dark:border-[#B6B0A4]/35 dark:bg-[#B6B0A4]/15 dark:text-[#B6B0A4]"
                                     >
-                                      ðŸ”¥ {conv.streakDays}d
+                                      Ã°Å¸â€Â¥ {conv.streakDays}d
                                     </span>
                                   ) : null}
                                   {conv.isPinned && (
@@ -3430,7 +3430,7 @@ export function MeridianAppShell({
                   >
                     <div className="flex items-center justify-between">
                       <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#161e2f]/[0.06] text-[16px] dark:bg-[#525E66]/45">
-                        {liveNote ? liveNote.emoji : '✨'}
+                        {liveNote ? liveNote.emoji : 'âœ¨'}
                       </span>
                       <span className="rounded-full bg-[#161e2f]/[0.08] px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-[#161e2f] dark:bg-[#525E66]/55 dark:text-[#F2F0EC]">
                         {liveNote ? 'Edit' : 'New'}
@@ -3441,7 +3441,7 @@ export function MeridianAppShell({
                         {liveNote ? liveNote.text : 'Drop a vibe note'}
                       </p>
                       <p className="mt-0.5 text-[10px] text-[#384358] dark:text-[#B6B0A4]">
-                        {liveNote ? `${liveNote.label} · ${formatExactTime(liveNote.updatedAt)}` : 'Share what you are up to'}
+                        {liveNote ? `${liveNote.label} Â· ${formatExactTime(liveNote.updatedAt)}` : 'Share what you are up to'}
                       </p>
                     </div>
                   </button>
@@ -4847,7 +4847,7 @@ export function MeridianAppShell({
                                             void toggleMessageRsvp(activeConversation.id, msg.id, currentUserId).catch(() => {});
                                           }
                                         }}
-                                        onHugBack={() => handleToggleReaction(msg.id, '❤️')}
+                                        onHugBack={() => handleToggleReaction(msg.id, 'â¤ï¸')}
                                         footer={
                                           <span className="mt-2 flex items-center justify-end gap-1 text-[10px] tabular-nums opacity-70">
                                             <span>{formatExactTime(msg.timestamp)}</span>
@@ -4952,7 +4952,7 @@ export function MeridianAppShell({
                                             key={heartBurstKey}
                                             className="mrdn-burst-pop pointer-events-none absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2 text-3xl"
                                           >
-                                            ❤️
+                                            â¤ï¸
                                           </span>
                                         )}
                                         <div className="flex items-center justify-between gap-2">
@@ -5012,7 +5012,7 @@ export function MeridianAppShell({
                                           key={heartBurstKey}
                                           className="mrdn-burst-pop pointer-events-none absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2 text-3xl"
                                         >
-                                          ❤️
+                                          â¤ï¸
                                         </span>
                                       )}
                                       {msg.replyTo && (
@@ -5437,7 +5437,7 @@ export function MeridianAppShell({
                                               void toggleMessageRsvp(activeConversation.id, msg.id, currentUserId).catch(() => {});
                                             }
                                           }}
-                                          onHugBack={() => handleToggleReaction(msg.id, '❤️')}
+                                          onHugBack={() => handleToggleReaction(msg.id, 'â¤ï¸')}
                                           footer={
                                             <span className="mt-2 flex items-center justify-end gap-1 text-[10px] tabular-nums opacity-65">
                                               <span>{formatExactTime(msg.timestamp)}</span>
@@ -5513,7 +5513,7 @@ export function MeridianAppShell({
                                             key={heartBurstKey}
                                             className="mrdn-burst-pop pointer-events-none absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2 text-3xl"
                                           >
-                                            ❤️
+                                            â¤ï¸
                                           </span>
                                         )}
                                         <p>{renderMessageWithMentions(msg.text, accentMeta.mentionClass)}</p>
@@ -5890,7 +5890,7 @@ export function MeridianAppShell({
                     <span className="h-4/5 w-[2px] animate-pulse rounded-full bg-emerald-500" />
                   </span>
                   <span className="min-w-0 truncate">
-                    Listening to {activeTrack.title}{activeTrack.artist ? ` � ${activeTrack.artist}` : ''}
+                    Listening to {activeTrack.title}{activeTrack.artist ? ` - ${activeTrack.artist}` : ''}
                   </span>
                 </div>
               );
@@ -7518,7 +7518,7 @@ export function MeridianAppShell({
               id: `pop-acc-${Date.now()}`,
               kind: 'message',
               senderName: req.displayName,
-              text: 'You are now connected — say hi!',
+              text: 'You are now connected â€” say hi!',
             });
           }}
           onDeclineRequest={(req) => {
