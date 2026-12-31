@@ -84,6 +84,7 @@ export default function App({
   const [launchWatchOnEnter, setLaunchWatchOnEnter] = useState(false);
   const [onboardingKey, setOnboardingKey] = useState(0);
   const [stage, setStage] = useState<Stage>('welcome');
+  const [showBootSplash, setShowBootSplash] = useState(true);
   const [authProfileReady, setAuthProfileReady] = useState(false);
   const [isExitingWelcome, setIsExitingWelcome] = useState(false);
   const [themePreference, setThemePreference] = useState<ThemePreference>(() =>
@@ -379,6 +380,10 @@ export default function App({
           : 'bg-gradient-to-br from-[#FFA586]/45 via-[#F3E7E2] to-[#E8D7CE] text-[#161E2F]'
       }`}
     >
+      {showBootSplash && (
+        <ReturningUserSplash onFinish={() => setShowBootSplash(false)} />
+      )}
+
       {showOnboarding && (
         <WelcomeOnboarding
           key={onboardingKey}
