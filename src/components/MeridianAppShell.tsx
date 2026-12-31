@@ -763,7 +763,7 @@ export function MeridianAppShell({
   const triggerDemoOrLivePopup = useCallback(
     (kind: 'message' | 'voice' | 'video') => {
       const sampleConv = conversations[0];
-      const sender = sampleConv?.name || 'YASH1';
+      const sender = sampleConv?.name || 'Meridian User';
       if (kind === 'message') {
         setLivePopup({
           id: `pop-${Date.now()}`,
@@ -4553,7 +4553,7 @@ export function MeridianAppShell({
                                     onClick={() => {
                                       setReplyingTo({
                                         messageId: msg.id,
-                                        senderName: 'You',
+                                        senderName: profile.displayName || 'Meridian User',
                                         text: copyValue || 'Media',
                                       });
                                       setOpenMsgMenuId(null);
@@ -4624,7 +4624,7 @@ export function MeridianAppShell({
                                   onClick={() =>
                                     setReplyingTo({
                                       messageId: msg.id,
-                                      senderName: 'You',
+                                      senderName: profile.displayName || 'Meridian User',
                                       text: copyValue || 'Media',
                                     })
                                   }

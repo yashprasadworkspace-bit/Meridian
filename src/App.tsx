@@ -495,7 +495,7 @@ export default function App({
               : `Sent a photo: ${downloadUrl}`;
           await sendConversationMessage(payload.conversationId, {
             senderId: firebaseUser.uid,
-            senderName: onboardingProfile?.userName || firebaseUser.displayName || 'You',
+            senderName: firebaseUser.displayName || onboardingProfile?.userName || 'Meridian User',
             text: label,
           });
         }
@@ -543,7 +543,7 @@ export default function App({
           );
           await sendConversationMessage(payload.conversationId, {
             senderId: firebaseUser.uid,
-            senderName: onboardingProfile?.userName || firebaseUser.displayName || 'You',
+            senderName: firebaseUser.displayName || onboardingProfile?.userName || 'Meridian User',
             text: `Voice note (${payload.durationLabel}): ${downloadUrl}`,
           });
           showNotice('Voice note uploaded', 2000);
@@ -637,7 +637,7 @@ export default function App({
         return sendConversationMessage(payload.conversationId, {
           senderId: firebaseUser.uid,
           senderName:
-            payload.senderName || onboardingProfile?.userName || firebaseUser.displayName || 'You',
+            payload.senderName || firebaseUser.displayName || onboardingProfile?.userName || 'Meridian User',
           text: payload.text,
           replyTo: payload.replyTo,
           isAiCoHost: payload.isAiCoHost,
