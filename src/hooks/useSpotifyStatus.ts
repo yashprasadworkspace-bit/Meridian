@@ -115,8 +115,8 @@ export function normalizeSpotifyMePayload(payload: unknown): SpotifyStatusData {
         artist,
         albumArt,
         trackUrl,
-        progressMs: clampedProgress,
-        durationMs: validDuration,
+        ...(typeof clampedProgress === 'number' ? { progressMs: clampedProgress } : {}),
+        ...(typeof validDuration === 'number' ? { durationMs: validDuration } : {}),
       };
     }
   }

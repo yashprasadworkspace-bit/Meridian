@@ -1,4 +1,4 @@
-﻿import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { getCurrentlyPlaying, refreshAccessToken } from "@/lib/spotify";
 
 export async function GET(req: NextRequest) {

@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useEffect, useState } from "react";
 import { useWatchSync, type WatchInvite } from "../../hooks/useWatchSync";
