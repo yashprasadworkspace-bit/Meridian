@@ -185,7 +185,7 @@ export interface MeridianAppShellProps {
     replyTo?: DirectMessage['replyTo'];
     isAiCoHost?: boolean;
     aiPrompt?: string;
-  }) => void | Promise<void>;
+  }) => void | string | Promise<string | void>;
   onCreateConversation?: (payload: {
     name: string;
     isRoom: boolean;
@@ -213,12 +213,13 @@ export interface MeridianAppShellProps {
   onSendMedia?: (payload: {
     conversationId: string;
     file: File | null;
+    dataUrl?: string;
     mediaType: 'image' | 'video';
     caption?: string;
     target: 'story' | 'chat';
     saveToHighlights?: boolean;
     encrypted?: EncryptedEnvelope;
-  }) => void;
+  }) => void | Promise<void>;
   /** Ready to wire Supabase Storage voice note upload. */
   onSendVoiceNote?: (payload: {
     conversationId: string;
@@ -1440,16 +1441,12 @@ export function MeridianAppShell({
 
   const handleSendVoiceRecord = () => {
     const durationLabel = formatSeconds(Math.max(1, voiceRecSeconds));
-    let blob: Blob | null = null;
+    const convId = activeConversation.id;
+    const recorder = mediaRecorderRef.current;
+    const collectedChunks = [...voiceChunksRef.current];
     if (voiceTimerRef.current !== null) {
       window.clearInterval(voiceTimerRef.current);
       voiceTimerRef.current = null;
-    }
-    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
-      mediaRecorderRef.current.stop();
-    }
-    if (voiceChunksRef.current.length > 0) {
-      blob = new Blob(voiceChunksRef.current, { type: 'audio/webm' });
     }
     mediaRecorderRef.current = null;
     voiceChunksRef.current = [];
@@ -1457,13 +1454,44 @@ export function MeridianAppShell({
     setVoiceRecSeconds(0);
 
     triggerHaptic(10);
-    onSendVoiceNote?.({ conversationId: activeConversation.id, blob, durationLabel });
     appendOutgoingMessage(
-      activeConversation.id,
+      convId,
       { voiceDuration: durationLabel },
       `Voice note (${durationLabel})`
     );
     showToast('Voice note sent');
+
+    if (recorder && recorder.state !== 'inactive') {
+      const mimeType = recorder.mimeType || 'audio/webm';
+      const existingOnData = recorder.ondataavailable;
+      recorder.ondataavailable = (ev) => {
+        existingOnData?.call(recorder, ev);
+        if (ev.data && ev.data.size > 0) collectedChunks.push(ev.data);
+      };
+      recorder.onstop = () => {
+        const finalBlob =
+          collectedChunks.length > 0 ? new Blob(collectedChunks, { type: mimeType }) : null;
+        void Promise.resolve(
+          onSendVoiceNote?.({ conversationId: convId, blob: finalBlob, durationLabel })
+        ).catch((err: unknown) => {
+          showToast(
+            `Voice note upload failed: ${err instanceof Error ? err.message : 'Please retry.'}`
+          );
+        });
+      };
+      recorder.stop();
+      return;
+    }
+
+    const blob =
+      collectedChunks.length > 0 ? new Blob(collectedChunks, { type: 'audio/webm' }) : null;
+    void Promise.resolve(
+      onSendVoiceNote?.({ conversationId: convId, blob, durationLabel })
+    ).catch((err: unknown) => {
+      showToast(
+        `Voice note upload failed: ${err instanceof Error ? err.message : 'Please retry.'}`
+      );
+    });
   };
 
   const handleToggleReaction = (msgId: string, emoji: string) => {
@@ -1514,14 +1542,21 @@ export function MeridianAppShell({
       `${result.mediaType}:${result.caption ?? ''}:${result.file?.size ?? 0}`,
       activeConversation.id
     );
-    onSendMedia?.({
-      conversationId: activeConversation.id,
-      file: result.file,
-      mediaType: result.mediaType,
-      caption: result.caption,
-      target,
-      saveToHighlights: result.saveToHighlights,
-      encrypted,
+    void Promise.resolve(
+      onSendMedia?.({
+        conversationId: activeConversation.id,
+        file: result.file,
+        dataUrl: result.dataUrl,
+        mediaType: result.mediaType,
+        caption: result.caption,
+        target,
+        saveToHighlights: result.saveToHighlights,
+        encrypted,
+      })
+    ).catch((error: unknown) => {
+      showToast(
+        `Upload failed: ${error instanceof Error ? error.message : 'Please try again.'}`
+      );
     });
     triggerHaptic(10);
 
@@ -1586,12 +1621,18 @@ export function MeridianAppShell({
       return;
     }
     const encrypted = createEncryptedEnvelope(`${file.name}:${file.size}`, activeConversation.id);
-    onSendMedia?.({
-      conversationId: activeConversation.id,
-      file,
-      mediaType: isVideo ? 'video' : 'image',
-      target: 'chat',
-      encrypted,
+    void Promise.resolve(
+      onSendMedia?.({
+        conversationId: activeConversation.id,
+        file,
+        mediaType: isVideo ? 'video' : 'image',
+        target: 'chat',
+        encrypted,
+      })
+    ).catch((error: unknown) => {
+      showToast(
+        `Upload failed: ${error instanceof Error ? error.message : 'Please try again.'}`
+      );
     });
     const url = URL.createObjectURL(file);
     appendOutgoingMessage(

@@ -9,9 +9,9 @@ import {
   updateProfile,
   type User,
 } from 'firebase/auth';
+import { getDownloadURL, ref, uploadBytesResumable } from 'firebase/storage';
 import { InviteGateWelcome } from './components/InviteGateWelcome';
 import { MeridianAppShell, type MeridianAppShellProps } from './components/MeridianAppShell';
-import { MeridianLogo } from './components/MeridianLogo';
 import { ReturningUserSplash } from './components/ReturningUserSplash';
 import { MeridianFirstLook } from './components/MeridianFirstLook';
 import {
@@ -23,8 +23,14 @@ import {
   readStoredMeridianProfile,
   type MeridianProfileState,
 } from './components/WelcomeOnboarding';
-import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
-import { auth, signInWithGoogle, storage } from './lib/firebase';
+import {
+  auth,
+  firebaseConfigError,
+  isFirebaseConfigured,
+  pendingGoogleRedirectPromise,
+  signInWithGoogle,
+  storage,
+} from './lib/firebase';
 import {
   addConversationQueueItem,
   createConversation,
@@ -37,6 +43,7 @@ import {
   sendConversationMessage,
   toggleConversationReaction,
 } from './lib/firebase-data';
+import { buildMeridianCoHostReply } from './lib/meridian-chat-data';
 import {
   applyThemeToDocument,
   persistTheme,
@@ -54,10 +61,31 @@ import { useSpotifyStatus } from './hooks/useSpotifyStatus';
 
 type Stage = 'welcome' | 'splash' | 'workspace';
 
+const MAX_PHOTO_BYTES = 25 * 1024 * 1024;
+const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
+const MAX_VOICE_BYTES = 25 * 1024 * 1024;
+
+function dataUrlToBlob(dataUrl: string): Blob | null {
+  try {
+    const parts = dataUrl.split(',');
+    if (parts.length < 2) return null;
+    const mimeMatch = parts[0].match(/data:([^;]+)/);
+    const mime = mimeMatch?.[1] || 'image/jpeg';
+    const binary = atob(parts[1]);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i += 1) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    return new Blob([bytes], { type: mime });
+  } catch {
+    return null;
+  }
+}
+
 export interface MeridianPlatformProps {
-  /** Optional Supabase Storage `meridian-media` upload hook. */
+  /** Optional custom media upload hook. */
   onSendMedia?: MeridianAppShellProps['onSendMedia'];
-  /** Optional Supabase voice note upload hook. */
+  /** Optional custom voice note upload hook. */
   onSendVoiceNote?: MeridianAppShellProps['onSendVoiceNote'];
   /** Optional `@google/genai` co-host hook. */
   onAskMeridian?: MeridianAppShellProps['onAskMeridian'];
@@ -83,15 +111,19 @@ export default function App({
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [onboardingProfile, setOnboardingProfile] = useState<MeridianProfileState | null>(null);
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
-  const [firebaseError, setFirebaseError] = useState<string | null>(null);
+  const [firebaseError, setFirebaseError] = useState<string | null>(firebaseConfigError);
+  const [statusNotice, setStatusNotice] = useState<string | null>(null);
+  const [isOffline, setIsOffline] = useState<boolean>(() =>
+    typeof navigator !== 'undefined' ? !navigator.onLine : false
+  );
   const [launchWatchOnEnter, setLaunchWatchOnEnter] = useState(false);
   const [onboardingKey, setOnboardingKey] = useState(0);
   const [stage, setStage] = useState<Stage>('welcome');
-  const [showBootSplash, setShowBootSplash] = useState(true);
   const [showFirstLook, setShowFirstLook] = useState(true);
   const [authProfileReady, setAuthProfileReady] = useState(false);
-  const [authChecked, setAuthChecked] = useState(false);
+  const [authChecked, setAuthChecked] = useState(!isFirebaseConfigured);
   const [isExitingWelcome, setIsExitingWelcome] = useState(false);
+  const [splashDismissed, setSplashDismissed] = useState(false);
   const [themePreference, setThemePreference] = useState<ThemePreference>(() =>
     readStoredThemePreference()
   );
@@ -113,62 +145,140 @@ export default function App({
     [spotifyStatus.data, storedSpotifyConnection.shareListeningStatus]
   );
   const timerRef = useRef<number | null>(null);
+  const noticeTimerRef = useRef<number | null>(null);
+  const hasShownSplashRef = useRef(false);
 
   const [isDark, setIsDark] = useState<boolean>(
     () => resolveEffectiveTheme(themePreference) === 'dark'
   );
 
+  const showNotice = useCallback((message: string, durationMs = 2800) => {
+    setStatusNotice(message);
+    if (noticeTimerRef.current !== null) window.clearTimeout(noticeTimerRef.current);
+    noticeTimerRef.current = window.setTimeout(() => {
+      setStatusNotice(null);
+      noticeTimerRef.current = null;
+    }, durationMs);
+  }, []);
+
+  // Track connectivity transitions cleanly
   useEffect(() => {
-    return onAuthStateChanged(auth, (user) => {
-      setAuthChecked(true);
-      setFirebaseUser(user);
-      setFirebaseError(null);
-      if (!user) {
-        setOnboardingProfile(null);
-        setShowOnboarding(false);
-        setStage('welcome');
-        setAuthProfileReady(true);
-        return;
+    if (typeof window === 'undefined') return;
+    const handleOnline = () => {
+      setIsOffline(false);
+      showNotice('Back online. Syncing...', 2200);
+    };
+    const handleOffline = () => {
+      setIsOffline(true);
+    };
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, [showNotice]);
+
+  // Surface any Google redirect error from web sign-in
+  useEffect(() => {
+    let active = true;
+    void pendingGoogleRedirectPromise.then(({ error }) => {
+      if (active && error) {
+        setFirebaseError(`Google sign-in failed. ${getFirebaseAuthErrorMessage(error)}`);
       }
-
-      setAuthProfileReady(false);
-      void (async () => {
-        try {
-          await ensureUserProfile(user);
-          if (auth.currentUser?.uid !== user.uid) return;
-          const storedProfile = await loadUserProfile(user.uid);
-          if (auth.currentUser?.uid !== user.uid) return;
-
-          if (typeof storedProfile?.displayName === 'string' && storedProfile.displayName.trim()) {
-            const profile = {
-              ...DEFAULT_MERIDIAN_PROFILE,
-              ...readStoredMeridianProfile(),
-              userName: storedProfile.displayName,
-              handle: storedProfile.handle ?? '',
-              status: storedProfile.status ?? '',
-            };
-            setOnboardingProfile(profile);
-            setShowOnboarding(false);
-            setStage('splash');
-          } else {
-            setOnboardingProfile({
-              ...DEFAULT_MERIDIAN_PROFILE,
-              userName: user.displayName ?? '',
-            });
-            setShowOnboarding(true);
-            setStage('workspace');
-          }
-        } catch (error) {
-          if (auth.currentUser?.uid !== user.uid) return;
-          setFirebaseError(
-            `Could not load your Firebase profile. ${getFirebaseAuthErrorMessage(error)}`
-          );
-          setStage('welcome');
-        } finally {
-          if (auth.currentUser?.uid === user.uid) setAuthProfileReady(true);
-        }
-      })();
     });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Auth gate + fail-safe timeout so launch never hangs forever
+  useEffect(() => {
+    if (!isFirebaseConfigured) {
+      setAuthChecked(true);
+      setAuthProfileReady(true);
+      return;
+    }
+
+    const authFailSafe = window.setTimeout(() => {
+      setAuthChecked(true);
+    }, 6000);
+
+    const unsubscribe = onAuthStateChanged(
+      auth,
+      (user) => {
+        window.clearTimeout(authFailSafe);
+        setAuthChecked(true);
+        setFirebaseUser(user);
+        setFirebaseError(null);
+        if (!user) {
+          setOnboardingProfile(null);
+          setShowOnboarding(false);
+          setStage('welcome');
+          setAuthProfileReady(true);
+          hasShownSplashRef.current = false;
+          setSplashDismissed(false);
+          return;
+        }
+
+        setAuthProfileReady(false);
+        void (async () => {
+          try {
+            await ensureUserProfile(user);
+            if (auth.currentUser?.uid !== user.uid) return;
+            const storedProfile = await loadUserProfile(user.uid);
+            if (auth.currentUser?.uid !== user.uid) return;
+
+            if (
+              typeof storedProfile?.displayName === 'string' &&
+              storedProfile.displayName.trim()
+            ) {
+              const profile = {
+                ...DEFAULT_MERIDIAN_PROFILE,
+                ...readStoredMeridianProfile(),
+                userName: storedProfile.displayName,
+                handle: storedProfile.handle ?? '',
+                status: storedProfile.status ?? '',
+              };
+              setOnboardingProfile(profile);
+              setShowOnboarding(false);
+              if (!hasShownSplashRef.current) {
+                hasShownSplashRef.current = true;
+                setStage('splash');
+              } else {
+                setStage('workspace');
+              }
+            } else {
+              setOnboardingProfile({
+                ...DEFAULT_MERIDIAN_PROFILE,
+                userName: user.displayName ?? '',
+              });
+              setShowOnboarding(true);
+              setStage('workspace');
+            }
+          } catch (error) {
+            if (auth.currentUser?.uid !== user.uid) return;
+            setFirebaseError(
+              `Could not load your Firebase profile. ${getFirebaseAuthErrorMessage(error)}`
+            );
+            setStage('welcome');
+          } finally {
+            if (auth.currentUser?.uid === user.uid) setAuthProfileReady(true);
+          }
+        })();
+      },
+      (error) => {
+        window.clearTimeout(authFailSafe);
+        setAuthChecked(true);
+        setAuthProfileReady(true);
+        setFirebaseError(`Authentication error. ${getFirebaseAuthErrorMessage(error)}`);
+      }
+    );
+
+    return () => {
+      window.clearTimeout(authFailSafe);
+      unsubscribe();
+    };
   }, []);
 
   useEffect(() => {
@@ -186,7 +296,6 @@ export default function App({
       // Ignore storage restrictions
     }
   }, []);
-
 
   useEffect(() => {
     applyMeridianProfilePreferences(onboardingProfile);
@@ -213,35 +322,44 @@ export default function App({
   useEffect(() => {
     return () => {
       if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+      if (noticeTimerRef.current !== null) window.clearTimeout(noticeTimerRef.current);
     };
   }, []);
 
-  const handleOnboardingComplete = useCallback(async (data: MeridianProfileState) => {
-    if (!firebaseUser) throw new Error('Sign in before saving your profile.');
-    await updateProfile(firebaseUser, { displayName: data.userName });
-    await saveUserProfile(firebaseUser, {
-      displayName: data.userName,
-      handle: data.handle,
-      status: data.status,
-    });
+  const handleFinishSplash = useCallback(() => {
+    setSplashDismissed(true);
+    setStage((current) => (current === 'splash' ? 'workspace' : current));
+  }, []);
 
-    setFirebaseError(null);
-    try {
-      if (typeof window !== 'undefined' && window.localStorage) {
-        window.localStorage.setItem(ONBOARDING_STORAGE_KEY, 'true');
-        window.localStorage.setItem(MERIDIAN_PROFILE_STORAGE_KEY, JSON.stringify(data));
+  const handleOnboardingComplete = useCallback(
+    async (data: MeridianProfileState) => {
+      if (!firebaseUser) throw new Error('Sign in before saving your profile.');
+      await updateProfile(firebaseUser, { displayName: data.userName });
+      await saveUserProfile(firebaseUser, {
+        displayName: data.userName,
+        handle: data.handle,
+        status: data.status,
+      });
+
+      setFirebaseError(null);
+      try {
+        if (typeof window !== 'undefined' && window.localStorage) {
+          window.localStorage.setItem(ONBOARDING_STORAGE_KEY, 'true');
+          window.localStorage.setItem(MERIDIAN_PROFILE_STORAGE_KEY, JSON.stringify(data));
+        }
+      } catch (error) {
+        setFirebaseError(
+          `Your profile was saved to Firebase, but local preferences could not be saved. ${getFirebaseAuthErrorMessage(error)}`
+        );
       }
-    } catch (error) {
-      setFirebaseError(
-        `Your profile was saved to Firebase, but local preferences could not be saved. ${getFirebaseAuthErrorMessage(error)}`
-      );
-    }
-    setOnboardingProfile(data);
-    applyMeridianProfilePreferences(data);
-    setLaunchWatchOnEnter(false);
-    setShowOnboarding(false);
-    setStage('workspace');
-  }, [firebaseUser]);
+      setOnboardingProfile(data);
+      applyMeridianProfilePreferences(data);
+      setLaunchWatchOnEnter(false);
+      setShowOnboarding(false);
+      setStage('workspace');
+    },
+    [firebaseUser]
+  );
 
   const handleEnterApp = useCallback(() => {
     setIsExitingWelcome(true);
@@ -253,6 +371,12 @@ export default function App({
 
   const handleEmailPasswordAuth = useCallback(
     async (email: string, password: string, mode: 'sign-in' | 'create-account') => {
+      if (!isFirebaseConfigured) {
+        return {
+          valid: false,
+          error: firebaseConfigError ?? 'Firebase is not configured.',
+        };
+      }
       try {
         if (mode === 'create-account') {
           const credential = await createUserWithEmailAndPassword(auth, email, password);
@@ -269,49 +393,248 @@ export default function App({
   );
 
   const handleGoogleAuth = useCallback(async () => {
+    if (!isFirebaseConfigured) {
+      const msg = firebaseConfigError ?? 'Firebase is not configured.';
+      setFirebaseError(msg);
+      return { valid: false, error: msg };
+    }
     try {
       await signInWithGoogle();
+      setFirebaseError(null);
       return { valid: true };
     } catch (error) {
-      const err = typeof error === 'object' && error !== null ? error : { message: String(error) };
-      const code = 'code' in err ? err.code : undefined;
-      const errorMessage = 'message' in err ? err.message : undefined;
-      const message = `${code || 'no-code'}: ${errorMessage || JSON.stringify(err)}`;
-      window.alert(`Google sign-in failed.\n${message}`);
+      const message = getFirebaseAuthErrorMessage(error);
+      setFirebaseError(`Google sign-in failed. ${message}`);
       return { valid: false, error: message };
     }
   }, []);
 
-  const handleSendFirebaseMedia: NonNullable<MeridianAppShellProps['onSendMedia']> =
+  const uploadBlobWithProgress = useCallback(
+    (
+      storagePath: string,
+      blob: Blob,
+      contentType: string,
+      label: string
+    ): Promise<string> =>
+      new Promise((resolve, reject) => {
+        if (!isFirebaseConfigured) {
+          reject(new Error(firebaseConfigError ?? 'Firebase Storage is not configured.'));
+          return;
+        }
+        const storageRef = ref(storage, storagePath);
+        const task = uploadBytesResumable(storageRef, blob, { contentType });
+        let lastReported = -1;
+        task.on(
+          'state_changed',
+          (snapshot) => {
+            if (snapshot.totalBytes > 0) {
+              const pct = Math.round((snapshot.bytesTransferred / snapshot.totalBytes) * 100);
+              if (pct === 100 || pct - lastReported >= 20) {
+                lastReported = pct;
+                showNotice(`Uploading ${label}... ${pct}%`, 4000);
+              }
+            }
+          },
+          (error) => {
+            reject(error);
+          },
+          () => {
+            void getDownloadURL(task.snapshot.ref).then(resolve, reject);
+          }
+        );
+      }),
+    [showNotice]
+  );
+
+  const handleSendFirebaseMedia: NonNullable<MeridianAppShellProps['onSendMedia']> = useCallback(
+    async (payload) => {
+      if (!firebaseUser) {
+        setFirebaseError('Sign in before uploading media.');
+        return;
+      }
+      if (isOffline) {
+        setFirebaseError('You appear to be offline. Reconnect to upload media.');
+        return;
+      }
+
+      const blob: Blob | null =
+        payload.file ?? (payload.dataUrl ? dataUrlToBlob(payload.dataUrl) : null);
+      if (!blob) {
+        setFirebaseError('Could not read the selected media file. Please try again.');
+        return;
+      }
+
+      const isVideo = payload.mediaType === 'video';
+      const maxBytes = isVideo ? MAX_VIDEO_BYTES : MAX_PHOTO_BYTES;
+      if (blob.size > maxBytes) {
+        setFirebaseError(isVideo ? 'Video must be under 100 MB.' : 'Photo must be under 25 MB.');
+        return;
+      }
+
+      const rawName = payload.file?.name || (isVideo ? 'capture.mp4' : 'capture.jpg');
+      const safeName = rawName.replace(/[^a-zA-Z0-9._-]/g, '_');
+      const contentType = blob.type || (isVideo ? 'video/mp4' : 'image/jpeg');
+      const folder = payload.target === 'story' ? 'meriarc-stories' : 'meridian-media';
+      const storagePath = `${folder}/${payload.conversationId || firebaseUser.uid}/${Date.now()}_${safeName}`;
+
+      try {
+        showNotice(`Uploading ${isVideo ? 'video' : 'photo'}... 0%`, 4000);
+        const downloadUrl = await uploadBlobWithProgress(
+          storagePath,
+          blob,
+          contentType,
+          isVideo ? 'video' : 'photo'
+        );
+
+        if (payload.target === 'chat' && payload.conversationId) {
+          const caption = payload.caption?.trim();
+          const label = caption
+            ? `${caption}\n${downloadUrl}`
+            : isVideo
+              ? `Sent a video: ${downloadUrl}`
+              : `Sent a photo: ${downloadUrl}`;
+          await sendConversationMessage(payload.conversationId, {
+            senderId: firebaseUser.uid,
+            senderName: onboardingProfile?.userName || firebaseUser.displayName || 'You',
+            text: label,
+          });
+        }
+        showNotice(isVideo ? 'Video uploaded' : 'Photo uploaded', 2200);
+      } catch (error) {
+        setFirebaseError(`Media upload failed. ${getFirebaseAuthErrorMessage(error)}`);
+      }
+    },
+    [firebaseUser, isOffline, onboardingProfile?.userName, showNotice, uploadBlobWithProgress]
+  );
+
+  const handleSendFirebaseVoiceNote: NonNullable<MeridianAppShellProps['onSendVoiceNote']> =
     useCallback(
       async (payload) => {
-        if (!firebaseUser || !payload.file) return;
-        const safeName = payload.file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
-        const storageRef = ref(
-          storage,
-          `meridian-media/${payload.conversationId}/${Date.now()}_${safeName}`
-        );
-        await uploadBytes(storageRef, payload.file, {
-          contentType: payload.file.type || (payload.mediaType === 'video' ? 'video/mp4' : 'image/jpeg'),
-        });
-        const downloadUrl = await getDownloadURL(storageRef);
-        const label =
-          payload.caption?.trim() ||
-          (payload.mediaType === 'video' ? `Sent a video: ${downloadUrl}` : `Sent a photo: ${downloadUrl}`);
-        await sendConversationMessage(payload.conversationId, {
-          senderId: firebaseUser.uid,
-          senderName: onboardingProfile?.userName || firebaseUser.displayName || 'You',
-          text: label,
-        });
+        if (!firebaseUser) {
+          setFirebaseError('Sign in before sending a voice note.');
+          return;
+        }
+        if (!payload.blob || payload.blob.size === 0) {
+          showNotice('Voice note saved locally (microphone audio unavailable).', 2600);
+          return;
+        }
+        if (payload.blob.size > MAX_VOICE_BYTES) {
+          setFirebaseError('Voice note must be under 25 MB.');
+          return;
+        }
+        if (isOffline) {
+          setFirebaseError('You appear to be offline. Reconnect to upload voice notes.');
+          return;
+        }
+
+        const ext = payload.blob.type.includes('mp4')
+          ? 'm4a'
+          : payload.blob.type.includes('ogg')
+            ? 'ogg'
+            : 'webm';
+        const storagePath = `meridian-voice/${payload.conversationId}/${Date.now()}_voice.${ext}`;
+        try {
+          showNotice('Uploading voice note...', 3500);
+          const downloadUrl = await uploadBlobWithProgress(
+            storagePath,
+            payload.blob,
+            payload.blob.type || 'audio/webm',
+            'voice note'
+          );
+          await sendConversationMessage(payload.conversationId, {
+            senderId: firebaseUser.uid,
+            senderName: onboardingProfile?.userName || firebaseUser.displayName || 'You',
+            text: `Voice note (${payload.durationLabel}): ${downloadUrl}`,
+          });
+          showNotice('Voice note uploaded', 2000);
+        } catch (error) {
+          setFirebaseError(`Voice note upload failed. ${getFirebaseAuthErrorMessage(error)}`);
+        }
       },
-      [firebaseUser, onboardingProfile?.userName]
+      [firebaseUser, isOffline, onboardingProfile?.userName, showNotice, uploadBlobWithProgress]
+    );
+
+  const handleAskMeridianCoHost: NonNullable<MeridianAppShellProps['onAskMeridian']> = useCallback(
+    async (prompt, context) => {
+      if (onAskMeridian) {
+        try {
+          return await onAskMeridian(prompt, context);
+        } catch {
+          return buildMeridianCoHostReply(prompt, context.roomName, context.recentMessages);
+        }
+      }
+      // Try backend AI route if available (web deployments with /api/ai)
+      try {
+        if (typeof window !== 'undefined' && navigator.onLine) {
+          const response = await fetch('/api/ai', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ prompt, roomId: context.conversationId }),
+          });
+          if (response.ok) {
+            const payload = (await response.json()) as { reply?: unknown };
+            if (typeof payload.reply === 'string' && payload.reply.trim()) {
+              return payload.reply.trim();
+            }
+          }
+        }
+      } catch {
+        // Static/Capacitor builds without /api/ai gracefully use built-in co-host reply
+      }
+      return buildMeridianCoHostReply(prompt, context.roomName, context.recentMessages);
+    },
+    [onAskMeridian]
+  );
+
+  const handleStartCallDefault: NonNullable<MeridianAppShellProps['onStartCall']> = useCallback(
+    (payload) => {
+      if (onStartCall) {
+        onStartCall(payload);
+        return;
+      }
+      showNotice(
+        payload.kind === 'video' ? 'Starting video call...' : 'Starting voice call...',
+        1800
+      );
+    },
+    [onStartCall, showNotice]
+  );
+
+  const handleRequestCallTokenDefault: NonNullable<MeridianAppShellProps['onRequestCallToken']> =
+    useCallback(
+      async (params) => {
+        if (onRequestCallToken) {
+          try {
+            return await onRequestCallToken(params);
+          } catch {
+            return null;
+          }
+        }
+        try {
+          if (typeof window === 'undefined' || !navigator.onLine) return null;
+          const username = encodeURIComponent(
+            onboardingProfile?.userName || firebaseUser?.displayName || 'member'
+          );
+          const room = encodeURIComponent(params.conversationId);
+          const response = await fetch(`/api/call-token?room=${room}&username=${username}`);
+          if (!response.ok) return null;
+          const data = (await response.json()) as { token?: unknown; url?: unknown };
+          if (typeof data.token === 'string' && typeof data.url === 'string') {
+            return { token: data.token, url: data.url };
+          }
+          return null;
+        } catch {
+          return null;
+        }
+      },
+      [firebaseUser?.displayName, onRequestCallToken, onboardingProfile?.userName]
     );
 
   const handleSendFirebaseMessage: NonNullable<MeridianAppShellProps['onSendMessage']> =
     useCallback(
       async (payload) => {
         if (!firebaseUser) throw new Error('Sign in before sending a message.');
-        await sendConversationMessage(payload.conversationId, {
+        return sendConversationMessage(payload.conversationId, {
           senderId: firebaseUser.uid,
           senderName:
             payload.senderName || onboardingProfile?.userName || firebaseUser.displayName || 'You',
@@ -342,50 +665,42 @@ export default function App({
     [firebaseUser]
   );
 
-  const handleUpdateFirebaseProfile: NonNullable<
-    MeridianAppShellProps['onUpdateProfile']
-  > = useCallback(
-    async (profile) => {
-      if (!firebaseUser) throw new Error('Sign in before updating your profile.');
-      await updateProfile(firebaseUser, { displayName: profile.displayName });
-      await saveUserProfile(firebaseUser, profile);
-      setOnboardingProfile((current) => ({
-        ...(current ?? DEFAULT_MERIDIAN_PROFILE),
-        userName: profile.displayName,
-        handle: profile.handle,
-        status: profile.status,
-      }));
-    },
-    [firebaseUser]
-  );
+  const handleUpdateFirebaseProfile: NonNullable<MeridianAppShellProps['onUpdateProfile']> =
+    useCallback(
+      async (profile) => {
+        if (!firebaseUser) throw new Error('Sign in before updating your profile.');
+        await updateProfile(firebaseUser, { displayName: profile.displayName });
+        await saveUserProfile(firebaseUser, profile);
+        setOnboardingProfile((current) => ({
+          ...(current ?? DEFAULT_MERIDIAN_PROFILE),
+          userName: profile.displayName,
+          handle: profile.handle,
+          status: profile.status,
+        }));
+      },
+      [firebaseUser]
+    );
 
-  const handleAddFirebaseQueueItem: NonNullable<
-    MeridianAppShellProps['onAddQueueItem']
-  > = useCallback(
-    (conversationId, item) => addConversationQueueItem(conversationId, item),
-    []
-  );
-  const handleReorderFirebaseQueue: NonNullable<
-    MeridianAppShellProps['onReorderQueue']
-  > = useCallback(
-    (conversationId, ids) => reorderConversationQueue(conversationId, ids),
-    []
-  );
-  const handleRemoveFirebaseQueueItem: NonNullable<
-    MeridianAppShellProps['onRemoveQueueItem']
-  > = useCallback(
-    (conversationId, itemId) => removeConversationQueueItem(conversationId, itemId),
-    []
-  );
-  const handleFirebaseReaction: NonNullable<
-    MeridianAppShellProps['onToggleReaction']
-  > = useCallback(
-    (conversationId, messageId, emoji) => {
-      if (!firebaseUser) throw new Error('Sign in before reacting to a message.');
-      return toggleConversationReaction(conversationId, messageId, firebaseUser.uid, emoji);
-    },
-    [firebaseUser]
-  );
+  const handleAddFirebaseQueueItem: NonNullable<MeridianAppShellProps['onAddQueueItem']> =
+    useCallback((conversationId, item) => addConversationQueueItem(conversationId, item), []);
+  const handleReorderFirebaseQueue: NonNullable<MeridianAppShellProps['onReorderQueue']> =
+    useCallback(
+      (conversationId, ids) => reorderConversationQueue(conversationId, ids),
+      []
+    );
+  const handleRemoveFirebaseQueueItem: NonNullable<MeridianAppShellProps['onRemoveQueueItem']> =
+    useCallback(
+      (conversationId, itemId) => removeConversationQueueItem(conversationId, itemId),
+      []
+    );
+  const handleFirebaseReaction: NonNullable<MeridianAppShellProps['onToggleReaction']> =
+    useCallback(
+      (conversationId, messageId, emoji) => {
+        if (!firebaseUser) throw new Error('Sign in before reacting to a message.');
+        return toggleConversationReaction(conversationId, messageId, firebaseUser.uid, emoji);
+      },
+      [firebaseUser]
+    );
 
   const handleOpenOnboarding = useCallback(() => {
     try {
@@ -414,10 +729,16 @@ export default function App({
   }, []);
 
   const handleConnectSpotify = useCallback(async () => {
-    if (onConnectSpotify) {
-      await onConnectSpotify();
-    } else {
-      await spotifyStatus.connect();
+    try {
+      if (onConnectSpotify) {
+        await onConnectSpotify();
+      } else {
+        await spotifyStatus.connect();
+      }
+    } catch (error) {
+      setFirebaseError(
+        `Spotify could not connect. ${error instanceof Error ? error.message : String(error)}`
+      );
     }
   }, [onConnectSpotify, spotifyStatus.connect]);
 
@@ -431,17 +752,18 @@ export default function App({
     }
   }, [onSignOut]);
 
+  const showReturningSplash =
+    !authChecked || (Boolean(firebaseUser) && !authProfileReady) || (stage === 'splash' && !splashDismissed);
+
   return (
     <div
       className={`relative h-[100dvh] w-full overflow-hidden overscroll-none ${
         isDark
-          ? 'bg-[#1B1E23] text-[#F2F0EC]'
+          ? 'bg-[#121419] text-[#F2F0EC]'
           : 'bg-gradient-to-br from-[#FFA586]/45 via-[#F3E7E2] to-[#E8D7CE] text-[#161E2F]'
       }`}
     >
-      {showBootSplash && firebaseUser && (
-        <ReturningUserSplash onFinish={() => setShowBootSplash(false)} />
-      )}
+      {showReturningSplash && <ReturningUserSplash onFinish={handleFinishSplash} />}
 
       {showOnboarding && (
         <WelcomeOnboarding
@@ -459,32 +781,32 @@ export default function App({
         />
       )}
 
-      {!authChecked ? (
-        <ReturningUserSplash onFinish={() => {}} />
+      {!authChecked ? null : !isFirebaseConfigured ? (
+        <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center text-[#384358] dark:text-[#B6B0A4]">
+          <p className="text-[15px] font-semibold text-[#161E2F] dark:text-[#F2F0EC]">
+            Firebase is not configured for this build.
+          </p>
+          <p className="max-w-md text-[12.5px] leading-relaxed">
+            {firebaseConfigError}
+          </p>
+        </div>
       ) : !firebaseUser ? (
         <div className="mrdn-portal-in h-full w-full">
           {showFirstLook ? (
             <MeridianFirstLook onContinue={() => setShowFirstLook(false)} />
           ) : (
-          <InviteGateWelcome
-            isDark={isDark}
-            onEmailPasswordAuth={handleEmailPasswordAuth}
-            onGoogleAuth={handleGoogleAuth}
-            onEnterApp={handleEnterApp}
-            isExiting={isExitingWelcome}
-            authRequired
-          />
+            <InviteGateWelcome
+              isDark={isDark}
+              onEmailPasswordAuth={handleEmailPasswordAuth}
+              onGoogleAuth={handleGoogleAuth}
+              onEnterApp={handleEnterApp}
+              isExiting={isExitingWelcome}
+              authRequired
+            />
           )}
         </div>
-      ) : !authProfileReady ? (
-        <div className="flex h-full items-center justify-center text-[13px] text-[#384358] dark:text-[#B6B0A4]">
-          Restoring your Meridian accountâ€¦
-        </div>
-      ) : stage === 'splash' || stage === 'workspace' ? (
+      ) : !authProfileReady ? null : stage === 'splash' || stage === 'workspace' ? (
         <div className="mrdn-portal-in h-full w-full">
-          {stage === 'splash' && (
-            <ReturningUserSplash onFinish={() => setStage('workspace')} />
-          )}
           <MeridianAppShell
             themePreference={themePreference}
             currentUserId={firebaseUser.uid}
@@ -501,10 +823,10 @@ export default function App({
             onRemoveQueueItem={handleRemoveFirebaseQueueItem}
             onToggleReaction={handleFirebaseReaction}
             onSendMedia={onSendMedia ?? handleSendFirebaseMedia}
-            onSendVoiceNote={onSendVoiceNote}
-            onAskMeridian={onAskMeridian}
-            onStartCall={onStartCall}
-            onRequestCallToken={onRequestCallToken}
+            onSendVoiceNote={handleSendFirebaseVoiceNote}
+            onAskMeridian={handleAskMeridianCoHost}
+            onStartCall={handleStartCallDefault}
+            onRequestCallToken={handleRequestCallTokenDefault}
             spotifyConnection={spotifyConnection}
             spotifyStatus={spotifyStatus}
             onConnectSpotify={handleConnectSpotify}
@@ -529,10 +851,31 @@ export default function App({
           </button>
         </div>
       )}
+
+      {isOffline && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed left-1/2 top-[max(0.75rem,env(safe-area-inset-top))] z-[65] -translate-x-1/2 rounded-full border border-amber-400/35 bg-[#1B1E23]/92 px-3.5 py-1.5 text-[11.5px] font-medium text-amber-200 shadow-lg backdrop-blur-xl"
+        >
+          Offline mode - changes will sync when reconnected
+        </div>
+      )}
+
+      {statusNotice && !firebaseError && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="pointer-events-none fixed left-1/2 top-[max(1rem,env(safe-area-inset-top))] z-[68] -translate-x-1/2 rounded-full border border-white/15 bg-[#1B1E23]/92 px-4 py-2 text-[12px] font-medium text-[#F2F0EC] shadow-xl backdrop-blur-xl"
+        >
+          {statusNotice}
+        </div>
+      )}
+
       {firebaseError && (
         <div
           role="alert"
-          className="fixed left-1/2 top-4 z-[70] flex max-w-[min(92vw,560px)] -translate-x-1/2 items-center gap-3 rounded-2xl border border-red-400/30 bg-[#2B343B] px-4 py-3 text-[12.5px] text-[#F2F0EC] shadow-xl"
+          className="fixed left-1/2 top-[max(1rem,env(safe-area-inset-top))] z-[70] flex max-w-[min(92vw,560px)] -translate-x-1/2 items-center gap-3 rounded-2xl border border-red-400/30 bg-[#23272F]/95 px-4 py-3 text-[12.5px] text-[#F2F0EC] shadow-2xl backdrop-blur-xl"
         >
           <span>{firebaseError}</span>
           <button

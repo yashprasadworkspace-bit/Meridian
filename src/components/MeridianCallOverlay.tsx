@@ -106,15 +106,33 @@ export function MeridianCallOverlay({
   const [isCameraOn, setIsCameraOn] = useState(kind === 'video');
   const [facing, setFacing] = useState<CameraFacingMode>('user');
   const [hasLiveVideo, setHasLiveVideo] = useState(false);
+  const [callTokenStatus, setCallTokenStatus] = useState<'idle' | 'connecting' | 'ready' | 'preview'>('idle');
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const tokenRequestedRef = useRef<string | null>(null);
 
   useEffect(() => {
-    // TODO: connect to LiveKit via POST /api/call-token
-    if (onRequestCallToken) {
-      void onRequestCallToken({ conversationId, kind });
+    const requestKey = `${conversationId}:${kind}`;
+    if (!onRequestCallToken || tokenRequestedRef.current === requestKey) {
+      if (!onRequestCallToken) setCallTokenStatus('preview');
+      return;
     }
+    tokenRequestedRef.current = requestKey;
+    let active = true;
+    setCallTokenStatus('connecting');
+    void Promise.resolve(onRequestCallToken({ conversationId, kind }))
+      .then((res) => {
+        if (!active) return;
+        setCallTokenStatus(res?.token ? 'ready' : 'preview');
+      })
+      .catch(() => {
+        if (!active) return;
+        setCallTokenStatus('preview');
+      });
+    return () => {
+      active = false;
+    };
   }, [conversationId, kind, onRequestCallToken]);
 
   useEffect(() => {
@@ -371,7 +389,13 @@ export function MeridianCallOverlay({
                   : 'text-[#059669] dark:text-[#10B981]'
               }`}
             >
-              {isMuted ? 'Microphone muted' : 'Voice connected'}
+              {isMuted
+                ? 'Microphone muted'
+                : callTokenStatus === 'connecting'
+                  ? 'Connecting call...'
+                  : callTokenStatus === 'ready'
+                    ? 'Voice connected (HD)'
+                    : 'Local preview (add LiveKit keys for live audio)'}
             </p>
           </div>
         )}

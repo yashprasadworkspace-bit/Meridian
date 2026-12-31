@@ -1,31 +1,57 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { MERIDIAN_LOGO_SRC } from './MeridianLogo';
 
 export interface ReturningUserSplashProps {
   onFinish: () => void;
+  /** Optional exit delay in ms before fading out (defaults to 1500ms). */
+  holdMs?: number;
 }
 
-export function ReturningUserSplash({ onFinish }: ReturningUserSplashProps) {
+const EXIT_TRANSITION_MS = 450;
+const FAILSAFE_TIMEOUT_MS = 3200;
+
+export function ReturningUserSplash({ onFinish, holdMs = 1500 }: ReturningUserSplashProps) {
   const [isExiting, setIsExiting] = useState(false);
+  const onFinishRef = useRef(onFinish);
+  const finishedRef = useRef(false);
 
   useEffect(() => {
-    // Smooth Exit Transition: At 1500ms, trigger exit fade & scale
+    onFinishRef.current = onFinish;
+  }, [onFinish]);
+
+  useEffect(() => {
+    const finishOnce = () => {
+      if (finishedRef.current) return;
+      finishedRef.current = true;
+      onFinishRef.current();
+    };
+
+    const safeHold = Math.max(400, Math.min(holdMs, 2400));
+
+    // Smooth Exit Transition: trigger exit fade & scale
     const exitTimer = window.setTimeout(() => {
       setIsExiting(true);
-    }, 1500);
+    }, safeHold);
 
-    // At 1950ms, unmount splash screen completely
+    // Unmount splash screen cleanly once exit transition finishes
     const unmountTimer = window.setTimeout(() => {
-      onFinish();
-    }, 1950);
+      finishOnce();
+    }, safeHold + EXIT_TRANSITION_MS);
+
+    // Hard fail-safe so a returning user can never get stuck on the splash
+    const failsafeTimer = window.setTimeout(() => {
+      setIsExiting(true);
+      finishOnce();
+    }, FAILSAFE_TIMEOUT_MS);
 
     return () => {
       window.clearTimeout(exitTimer);
       window.clearTimeout(unmountTimer);
+      window.clearTimeout(failsafeTimer);
     };
-  }, [onFinish]);
+  }, [holdMs]);
 
   return (
     <div

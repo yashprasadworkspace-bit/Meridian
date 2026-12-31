@@ -367,7 +367,7 @@ async function findUserByHandle(handle: string): Promise<UserProfileDocument | n
 export async function sendConversationMessage(
   conversationId: string,
   message: MessageWrite
-): Promise<void> {
+): Promise<string> {
   const batch = writeBatch(db);
   const messageRef = doc(collection(db, 'conversations', conversationId, 'messages'));
   const conversationRef = doc(db, 'conversations', conversationId);
@@ -387,6 +387,7 @@ export async function sendConversationMessage(
     updatedAt: serverTimestamp(),
   });
   await batch.commit();
+  return messageRef.id;
 }
 
 export async function toggleConversationReaction(
@@ -505,13 +506,15 @@ export async function ensureUserProfile(user: User): Promise<void> {
 
 export function getFirebaseAuthErrorMessage(error: unknown): string {
   const err = typeof error === 'object' && error !== null ? error : { message: String(error) };
-  const code = 'code' in err ? err.code : undefined;
-  const message = 'message' in err ? err.message : undefined;
-  const detailedMessage = `${code || 'no-code'}: ${message || JSON.stringify(err)}`;
+  const code = 'code' in err && typeof err.code === 'string' ? err.code : '';
+  const message = 'message' in err && typeof err.message === 'string' ? err.message : '';
+  const detailedMessage = `${code || 'error'}: ${message || JSON.stringify(err)}`;
 
-  if (!(error instanceof FirebaseError)) return detailedMessage;
+  if (!(error instanceof FirebaseError) && !code) {
+    return message || detailedMessage;
+  }
 
-  switch (error.code) {
+  switch (code) {
     case 'auth/email-already-in-use':
       return 'An account already exists for this email. Sign in instead.';
     case 'auth/invalid-credential':
@@ -525,6 +528,26 @@ export function getFirebaseAuthErrorMessage(error: unknown): string {
       return 'Too many attempts. Wait a moment and try again.';
     case 'auth/network-request-failed':
       return 'Network error. Check your connection and try again.';
+    case 'auth/popup-closed-by-user':
+      return 'Sign-in was canceled before completing.';
+    case 'auth/unauthorized-domain':
+      return 'This domain is not authorized for Google Sign-In in Firebase Console.';
+    case 'permission-denied':
+      return 'Permission denied. Check your sign-in status and Firestore rules.';
+    case 'unavailable':
+      return 'Service temporarily unavailable. Check your connection and retry.';
+    case 'storage/unauthorized':
+      return 'Upload blocked by Firebase Storage rules. Check Storage permissions.';
+    case 'storage/canceled':
+      return 'Upload was canceled.';
+    case 'storage/quota-exceeded':
+      return 'Firebase Storage quota exceeded.';
+    case 'storage/retry-limit-exceeded':
+      return 'Upload timed out. Check your connection and retry.';
+    case 'storage/object-not-found':
+      return 'Uploaded file could not be found.';
+    case 'storage/invalid-argument':
+      return 'This file format could not be uploaded.';
     default:
       return detailedMessage;
   }
