@@ -13,6 +13,8 @@ export interface SpotifyStatusTrack {
   artist: string;
   albumArt?: string | null;
   trackUrl?: string;
+  progressMs?: number;
+  durationMs?: number;
 }
 
 export interface SpotifyStatusData {
@@ -87,7 +89,30 @@ export function normalizeSpotifyMePayload(payload: unknown): SpotifyStatusData {
       extractText(t.trackUrl ?? t.externalUrl ?? t.url ?? externalUrls.spotify) || undefined;
 
     if (title && artist) {
-      track = { title, artist, albumArt, trackUrl };
+      const rawProgress =
+        typeof raw.progress_ms === 'number'
+          ? raw.progress_ms
+          : typeof raw.progressMs === 'number'
+            ? raw.progressMs
+            : typeof t.progress_ms === 'number'
+              ? t.progress_ms
+              : undefined;
+      const rawDuration =
+        typeof t.duration_ms === 'number'
+          ? t.duration_ms
+          : typeof t.durationMs === 'number'
+            ? t.durationMs
+            : typeof raw.duration_ms === 'number'
+              ? raw.duration_ms
+              : undefined;
+      track = {
+        title,
+        artist,
+        albumArt,
+        trackUrl,
+        progressMs: rawProgress,
+        durationMs: rawDuration,
+      };
     }
   }
 
@@ -266,6 +291,26 @@ export function useSpotifyStatus(pollIntervalMs = 15_000): UseSpotifyStatusResul
       void stateListener?.remove();
     };
   }, [fetchStatus, handleAuthorizationCallback]);
+
+  useEffect(() => {
+    if (!data.isPlaying || !data.track || typeof data.track.durationMs !== 'number') return;
+    const id = window.setInterval(() => {
+      setData((current) => {
+        if (!current.isPlaying || !current.track || typeof current.track.durationMs !== 'number') {
+          return current;
+        }
+        const nextProgress = Math.min(
+          (current.track.progressMs ?? 0) + 1000,
+          current.track.durationMs
+        );
+        return {
+          ...current,
+          track: { ...current.track, progressMs: nextProgress },
+        };
+      });
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [data.isPlaying, data.track?.title, data.track?.durationMs]);
 
   return {
     data,
