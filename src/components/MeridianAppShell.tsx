@@ -2246,20 +2246,20 @@ export function MeridianAppShell({
     <div
       className={`relative z-0 h-[100dvh] w-full overflow-hidden overscroll-none antialiased ${
         isDark
-          ? 'bg-[#090B10] text-[#F5F3EF]'
+          ? 'bg-[#1B1E23] text-[#F2F0EC]'
           : 'bg-gradient-to-br from-[#FFA586]/45 via-[#F3E7E2] to-[#E8D7CE] text-[#161E2F]'
       }`}
     >
-      {/* Strictly gated ambient radial orbs - deep obsidian aurora in Dark Mode */}
+      {/* Strictly gated ambient radial orbs - zero sunset red/peach in Dark Mode */}
       {isDark ? (
         <>
           <div
             aria-hidden="true"
-            className="mrdn-orb-a pointer-events-none fixed -left-[16%] -top-[18%] z-0 h-[420px] w-[420px] rounded-full bg-indigo-500/[0.11] blur-[110px] lg:h-[580px] lg:w-[580px]"
+            className="mrdn-orb-a pointer-events-none fixed -left-[12%] -top-[18%] z-0 hidden h-[560px] w-[560px] rounded-full bg-[#525E66]/20 blur-[120px] lg:block"
           />
           <div
             aria-hidden="true"
-            className="mrdn-orb-b pointer-events-none fixed -bottom-[18%] -right-[14%] z-0 h-[400px] w-[400px] rounded-full bg-cyan-400/[0.08] blur-[110px] lg:h-[540px] lg:w-[540px]"
+            className="mrdn-orb-b pointer-events-none fixed -bottom-[18%] -right-[10%] z-0 hidden h-[540px] w-[540px] rounded-full bg-[#B6B0A4]/10 blur-[120px] lg:block"
           />
         </>
       ) : (
@@ -2303,7 +2303,7 @@ export function MeridianAppShell({
         <aside
           className={`mrdn-pane-left relative h-full min-h-0 w-full flex-col overflow-hidden rounded-none border-0 shadow-none backdrop-blur-none lg:w-[356px] lg:shrink-0 lg:rounded-[32px] lg:border lg:backdrop-blur-2xl xl:w-[372px] ${
             isDark
-              ? 'border-white/[0.09] bg-[#0D1017]/95 text-[#F5F3EF] lg:bg-[#10141E]/90 lg:shadow-[0_24px_70px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,255,255,0.08)]'
+              ? 'border-white/[0.10] bg-[#2B343B] text-[#F2F0EC] lg:bg-[#2B343B]/90 lg:shadow-[0_20px_60px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(182,176,164,0.12)]'
               : 'border-white/70 bg-white text-[#161E2F] lg:bg-white/85 lg:shadow-[0_18px_50px_rgba(22,30,47,0.12),inset_0_1px_0_rgba(255,255,255,0.95)]'
           } ${
             mobileScreen === 'list' ? `flex ${mobileSlideClass}` : 'hidden lg:flex'
@@ -3127,17 +3127,17 @@ export function MeridianAppShell({
             </div>
           )}
 
-          {/* UPDATES TAB - Live Social Hub (Circle Notes + Featured Lounge + Quick Launch + Stories + Invite) */}
+          {/* UPDATES TAB - Live Social Hub styled in original Meridian palette */}
           {dockTab === 'updates' && (
             <div className="meridian-scroll-subtle min-h-0 flex-1 space-y-4 overflow-y-auto px-5 pb-28 pt-1">
               {/* Live Circle Notes (24h Vibe Bubbles) */}
               <div>
                 <div className="mb-2 flex items-center justify-between">
-                  <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#384358] dark:text-[#9CA3AF]">
+                  <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#384358] dark:text-[#B6B0A4]">
                     Live Notes
                   </span>
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/12 px-2 py-0.5 font-mono text-[9.5px] font-semibold uppercase text-[#059669] dark:text-emerald-300">
-                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#059669]/12 px-2 py-0.5 font-mono text-[9.5px] font-semibold uppercase text-[#059669] dark:bg-[#10B981]/15 dark:text-[#10B981]">
+                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#059669] dark:bg-[#10B981]" />
                     24h
                   </span>
                 </div>
@@ -3154,23 +3154,23 @@ export function MeridianAppShell({
                     }}
                     className={`mrdn-row-in group relative flex w-[132px] shrink-0 flex-col justify-between overflow-hidden rounded-[22px] border p-3 text-left transition-[transform,border-color] duration-150 active:scale-[0.97] ${
                       liveNote
-                        ? `border-white/[0.14] bg-gradient-to-br ${liveNote.glow} via-[#151A25] to-[#111520]`
-                        : 'border-dashed border-[#161e2f]/20 bg-white/60 hover:border-[#161e2f]/35 dark:border-white/[0.18] dark:bg-[#141925]/90 dark:hover:border-cyan-400/50'
+                        ? 'border-[#161e2f]/15 bg-white/80 dark:border-[#B6B0A4]/35 dark:bg-[#1B1E23]/90'
+                        : 'border-dashed border-[#161e2f]/20 bg-white/60 hover:border-[#161e2f]/35 dark:border-[#B6B0A4]/30 dark:bg-[#1B1E23]/75 dark:hover:border-[#B6B0A4]/55'
                     }`}
                   >
                     <div className="flex items-center justify-between">
-                      <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-[16px] ring-1 ring-white/15">
+                      <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#161e2f]/[0.06] text-[16px] dark:bg-[#525E66]/45">
                         {liveNote ? liveNote.emoji : '✨'}
                       </span>
-                      <span className="rounded-full bg-black/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-[#161e2f] dark:bg-white/10 dark:text-white/80">
+                      <span className="rounded-full bg-[#161e2f]/[0.08] px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-[#161e2f] dark:bg-[#525E66]/55 dark:text-[#F2F0EC]">
                         {liveNote ? 'Edit' : 'New'}
                       </span>
                     </div>
                     <div className="mt-2.5">
-                      <p className="line-clamp-2 text-[12px] font-semibold leading-snug text-[#161e2f] dark:text-[#F5F3EF]">
+                      <p className="line-clamp-2 text-[12px] font-semibold leading-snug text-[#161e2f] dark:text-[#F2F0EC]">
                         {liveNote ? liveNote.text : 'Drop a vibe note'}
                       </p>
-                      <p className="mt-0.5 text-[10px] text-[#384358] dark:text-white/55">
+                      <p className="mt-0.5 text-[10px] text-[#384358] dark:text-[#B6B0A4]">
                         {liveNote ? `${liveNote.label} · ${formatExactTime(liveNote.updatedAt)}` : 'Share what you are up to'}
                       </p>
                     </div>
@@ -3185,10 +3185,10 @@ export function MeridianAppShell({
                         setNoteDraft(preset.label === 'Music' ? 'Listening on repeat' : preset.label === 'Watching' ? 'Anyone up for a movie?' : preset.label === 'Gaming' ? 'Squad up for a quick match' : 'Chilling in Meridian');
                         setNoteModalOpen(true);
                       }}
-                      className={`mrdn-row-in flex w-[96px] shrink-0 flex-col items-start justify-between rounded-[22px] border border-[#161e2f]/[0.08] bg-gradient-to-br ${preset.glow} to-white/80 p-3 text-left transition-transform duration-150 active:scale-[0.96] dark:border-white/[0.08] dark:to-[#131823]/95`}
+                      className="mrdn-row-in flex w-[96px] shrink-0 flex-col items-start justify-between rounded-[22px] border border-[#161e2f]/[0.08] bg-white/65 p-3 text-left transition-transform duration-150 active:scale-[0.96] dark:border-white/[0.08] dark:bg-[#1B1E23]/80 dark:hover:bg-[#525E66]/35"
                     >
                       <span className="text-[18px]">{preset.emoji}</span>
-                      <span className="text-[11px] font-semibold text-[#161e2f] dark:text-[#F5F3EF]">
+                      <span className="text-[11px] font-semibold text-[#161e2f] dark:text-[#F2F0EC]">
                         {preset.label}
                       </span>
                     </button>
@@ -3197,23 +3197,19 @@ export function MeridianAppShell({
               </div>
 
               {/* Hero Featured Lounge Card */}
-              <div className="mrdn-row-in relative overflow-hidden rounded-[26px] border border-white/[0.12] bg-gradient-to-br from-indigo-600/30 via-[#141926] to-cyan-500/20 p-4 shadow-[0_18px_50px_-14px_rgba(0,0,0,0.65)]">
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute -right-8 -top-10 h-32 w-32 rounded-full bg-cyan-400/25 blur-2xl"
-                />
+              <div className="mrdn-row-in relative overflow-hidden rounded-[26px] border border-[#161e2f]/[0.08] bg-white/75 p-4 shadow-sm backdrop-blur-xl dark:border-white/[0.10] dark:bg-[#1B1E23]/92 dark:shadow-[0_14px_38px_rgba(0,0,0,0.35)]">
                 <div className="relative z-10">
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-cyan-200 backdrop-blur-md">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-[#161e2f]/10 bg-[#161e2f]/[0.06] px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#541a2e] dark:border-[#B6B0A4]/25 dark:bg-[#525E66]/45 dark:text-[#B6B0A4]">
                     <Sparkles className="h-3 w-3" />
                     Tonight&apos;s Lounge
                   </span>
                   <h2
                     style={{ fontFamily: 'var(--font-display)' }}
-                    className="mt-2.5 text-[19px] font-bold leading-tight tracking-tight text-white"
+                    className="mt-2.5 text-[19px] font-bold leading-tight tracking-tight text-[#161e2f] dark:text-[#F2F0EC]"
                   >
                     Watch, play, and hang out live
                   </h2>
-                  <p className="mt-1 text-[12px] leading-relaxed text-zinc-300">
+                  <p className="mt-1 text-[12px] leading-relaxed text-[#384358] dark:text-[#B6B0A4]">
                     Launch synced YouTube movie nights, challenge friends to Chess or Tic-Tac-Toe, or snap a 24h merisnap.
                   </p>
                   <div className="mt-3.5 flex items-center gap-2">
@@ -3223,7 +3219,7 @@ export function MeridianAppShell({
                         triggerHaptic(10);
                         setWatchOpen(true);
                       }}
-                      className="mrdn-light-sweep inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full bg-white px-3.5 text-[12px] font-semibold text-[#0B0D12] shadow-md transition-transform active:scale-[0.96]"
+                      className="mrdn-light-sweep inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#161e2f] px-3.5 text-[12px] font-semibold text-white shadow-sm transition-transform active:scale-[0.96] dark:bg-[#B6B0A4] dark:text-[#1B1E23] dark:hover:bg-[#c7c1b6]"
                     >
                       <Play className="h-3.5 w-3.5 fill-current" />
                       <span>Movie Night</span>
@@ -3235,9 +3231,9 @@ export function MeridianAppShell({
                         setGamesInitialTab('chess');
                         setGamesOpen(true);
                       }}
-                      className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3.5 text-[12px] font-semibold text-white backdrop-blur-md transition-colors hover:bg-white/20 active:scale-[0.96]"
+                      className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full border border-[#161e2f]/12 bg-white px-3.5 text-[12px] font-semibold text-[#161e2f] transition-colors hover:bg-[#161e2f]/[0.05] active:scale-[0.96] dark:border-white/[0.12] dark:bg-[#2B343B] dark:text-[#F2F0EC] dark:hover:bg-[#525E66]/60"
                     >
-                      <Gamepad2 className="h-3.5 w-3.5 text-emerald-300" />
+                      <Gamepad2 className="h-3.5 w-3.5 text-[#059669] dark:text-[#10B981]" />
                       <span>Games Arcade</span>
                     </button>
                   </div>
@@ -3252,14 +3248,14 @@ export function MeridianAppShell({
                     triggerHaptic(8);
                     setWatchOpen(true);
                   }}
-                  className="flex flex-col items-start gap-2 rounded-[22px] border border-[#161e2f]/[0.08] bg-white/75 p-3.5 text-left backdrop-blur-xl transition-[transform,border-color] duration-150 active:scale-[0.96] dark:border-white/[0.08] dark:bg-[#141925]/92 dark:hover:border-rose-400/35"
+                  className="flex flex-col items-start gap-2 rounded-[22px] border border-[#161e2f]/[0.08] bg-white/65 p-3.5 text-left backdrop-blur-xl transition-[transform,background-color] duration-150 active:scale-[0.96] dark:border-white/[0.08] dark:bg-[#1B1E23]/80 dark:hover:bg-[#525E66]/35"
                 >
-                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-rose-500/15 text-rose-400">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#161e2f]/[0.06] text-[#541a2e] dark:bg-[#525E66]/45 dark:text-[#B6B0A4]">
                     <Tv className="h-4 w-4" />
                   </span>
                   <div>
-                    <p className="text-[13px] font-semibold text-[#161e2f] dark:text-[#F5F3EF]">Watch-Together</p>
-                    <p className="text-[10.5px] text-[#384358] dark:text-white/55">YouTube &amp; OTT</p>
+                    <p className="text-[13px] font-semibold text-[#161e2f] dark:text-[#F2F0EC]">Watch-Together</p>
+                    <p className="text-[10.5px] text-[#384358] dark:text-[#B6B0A4]">YouTube &amp; OTT</p>
                   </div>
                 </button>
                 <button
@@ -3269,14 +3265,14 @@ export function MeridianAppShell({
                     setGamesInitialTab('ttt');
                     setGamesOpen(true);
                   }}
-                  className="flex flex-col items-start gap-2 rounded-[22px] border border-[#161e2f]/[0.08] bg-white/75 p-3.5 text-left backdrop-blur-xl transition-[transform,border-color] duration-150 active:scale-[0.96] dark:border-white/[0.08] dark:bg-[#141925]/92 dark:hover:border-emerald-400/35"
+                  className="flex flex-col items-start gap-2 rounded-[22px] border border-[#161e2f]/[0.08] bg-white/65 p-3.5 text-left backdrop-blur-xl transition-[transform,background-color] duration-150 active:scale-[0.96] dark:border-white/[0.08] dark:bg-[#1B1E23]/80 dark:hover:bg-[#525E66]/35"
                 >
-                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-400">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#059669]/12 text-[#059669] dark:bg-[#10B981]/15 dark:text-[#10B981]">
                     <Trophy className="h-4 w-4" />
                   </span>
                   <div>
-                    <p className="text-[13px] font-semibold text-[#161e2f] dark:text-[#F5F3EF]">Arcade</p>
-                    <p className="text-[10.5px] text-[#384358] dark:text-white/55">Chess, TTT &amp; RPS</p>
+                    <p className="text-[13px] font-semibold text-[#161e2f] dark:text-[#F2F0EC]">Arcade</p>
+                    <p className="text-[10.5px] text-[#384358] dark:text-[#B6B0A4]">Chess, TTT &amp; RPS</p>
                   </div>
                 </button>
                 <button
@@ -3285,14 +3281,14 @@ export function MeridianAppShell({
                     triggerHaptic(8);
                     setCameraTarget('story');
                   }}
-                  className="flex flex-col items-start gap-2 rounded-[22px] border border-[#161e2f]/[0.08] bg-white/75 p-3.5 text-left backdrop-blur-xl transition-[transform,border-color] duration-150 active:scale-[0.96] dark:border-white/[0.08] dark:bg-[#141925]/92 dark:hover:border-cyan-400/35"
+                  className="flex flex-col items-start gap-2 rounded-[22px] border border-[#161e2f]/[0.08] bg-white/65 p-3.5 text-left backdrop-blur-xl transition-[transform,background-color] duration-150 active:scale-[0.96] dark:border-white/[0.08] dark:bg-[#1B1E23]/80 dark:hover:bg-[#525E66]/35"
                 >
-                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-cyan-500/15 text-cyan-400">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#161e2f]/[0.06] text-[#161e2f] dark:bg-[#525E66]/45 dark:text-[#F2F0EC]">
                     <Camera className="h-4 w-4" />
                   </span>
                   <div>
-                    <p className="text-[13px] font-semibold text-[#161e2f] dark:text-[#F5F3EF]">New Merisnap</p>
-                    <p className="text-[10.5px] text-[#384358] dark:text-white/55">24h story camera</p>
+                    <p className="text-[13px] font-semibold text-[#161e2f] dark:text-[#F2F0EC]">New Merisnap</p>
+                    <p className="text-[10.5px] text-[#384358] dark:text-[#B6B0A4]">24h story camera</p>
                   </div>
                 </button>
                 <button
@@ -3310,14 +3306,14 @@ export function MeridianAppShell({
                       setCreateModalState({ open: true, defaultMode: 'room' });
                     }
                   }}
-                  className="flex flex-col items-start gap-2 rounded-[22px] border border-[#161e2f]/[0.08] bg-white/75 p-3.5 text-left backdrop-blur-xl transition-[transform,border-color] duration-150 active:scale-[0.96] dark:border-white/[0.08] dark:bg-[#141925]/92 dark:hover:border-violet-400/35"
+                  className="flex flex-col items-start gap-2 rounded-[22px] border border-[#161e2f]/[0.08] bg-white/65 p-3.5 text-left backdrop-blur-xl transition-[transform,background-color] duration-150 active:scale-[0.96] dark:border-white/[0.08] dark:bg-[#1B1E23]/80 dark:hover:bg-[#525E66]/35"
                 >
-                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-500/15 text-violet-300">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#161e2f]/[0.06] text-[#541a2e] dark:bg-[#525E66]/45 dark:text-[#B6B0A4]">
                     <Sparkles className="h-4 w-4" />
                   </span>
                   <div>
-                    <p className="text-[13px] font-semibold text-[#161e2f] dark:text-[#F5F3EF]">Ask @meridian</p>
-                    <p className="text-[10.5px] text-[#384358] dark:text-white/55">AI room co-host</p>
+                    <p className="text-[13px] font-semibold text-[#161e2f] dark:text-[#F2F0EC]">Ask @meridian</p>
+                    <p className="text-[10.5px] text-[#384358] dark:text-[#B6B0A4]">AI room co-host</p>
                   </div>
                 </button>
               </div>
@@ -3325,13 +3321,13 @@ export function MeridianAppShell({
               {/* Merisnap 24h Stories */}
               <div className="pt-0.5">
                 <div className="mb-2 flex items-center justify-between">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#384358] dark:text-[#9CA3AF]">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#384358] dark:text-[#B6B0A4]">
                     Merisnap Stories
                   </p>
                   <button
                     type="button"
                     onClick={() => setCameraTarget('story')}
-                    className="text-[11px] font-semibold text-[#541a2e] hover:underline dark:text-cyan-300"
+                    className="text-[11px] font-semibold text-[#541a2e] hover:underline dark:text-[#B6B0A4]"
                   >
                     + Add Story
                   </button>
@@ -3346,7 +3342,7 @@ export function MeridianAppShell({
                           type="button"
                           style={{ animationDelay: `${idx * 40}ms` }}
                           onClick={() => handleStoryClick(story)}
-                          className="mrdn-row-in mrdn-light-sweep relative h-28 w-24 shrink-0 overflow-hidden rounded-2xl border border-[#161e2f]/[0.08] p-[2px] transition-transform duration-150 active:scale-[0.96] dark:border-cyan-400/40"
+                          className="mrdn-row-in mrdn-light-sweep relative h-28 w-24 shrink-0 overflow-hidden rounded-2xl border border-[#161e2f]/[0.08] p-[2px] transition-transform duration-150 active:scale-[0.96] dark:border-[#B6B0A4]/35"
                         >
                           <GlassMediaTile
                             title={story.name}
@@ -3355,7 +3351,7 @@ export function MeridianAppShell({
                             surfaceMode="media"
                           />
                           <span className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent" />
-                          <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-emerald-500/85 px-1.5 py-0.5 text-[8.5px] font-bold uppercase text-white">
+                          <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-[#059669]/90 px-1.5 py-0.5 text-[8.5px] font-bold uppercase text-white">
                             Live
                           </span>
                           <span className="mrdn-keep-white absolute bottom-2 left-2 right-2 truncate text-left text-[11px] font-semibold text-white">
@@ -3368,16 +3364,16 @@ export function MeridianAppShell({
                   <button
                     type="button"
                     onClick={() => setCameraTarget('story')}
-                    className="flex w-full items-center gap-3 rounded-[22px] border border-dashed border-[#161e2f]/18 bg-white/55 px-4 py-3.5 text-left transition-colors hover:bg-white/75 dark:border-white/[0.14] dark:bg-[#131824]/80 dark:hover:border-cyan-400/45"
+                    className="flex w-full items-center gap-3 rounded-[22px] border border-dashed border-[#161e2f]/18 bg-white/55 px-4 py-3.5 text-left transition-colors hover:bg-white/75 dark:border-[#B6B0A4]/28 dark:bg-[#1B1E23]/75 dark:hover:bg-[#525E66]/35"
                   >
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-500/30 to-cyan-400/30 text-cyan-300 ring-1 ring-white/15">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#161e2f]/[0.06] text-[#161e2f] dark:bg-[#525E66]/45 dark:text-[#F2F0EC]">
                       <Camera className="h-4 w-4" />
                     </span>
                     <div className="min-w-0 flex-1">
-                      <p className="text-[13px] font-semibold text-[#161e2f] dark:text-[#F5F3EF]">
+                      <p className="text-[13px] font-semibold text-[#161e2f] dark:text-[#F2F0EC]">
                         Share your first 24h moment
                       </p>
-                      <p className="text-[11px] text-[#384358] dark:text-white/55">
+                      <p className="text-[11px] text-[#384358] dark:text-[#B6B0A4]">
                         Tap to capture a photo or clip with live filters
                       </p>
                     </div>
@@ -3386,19 +3382,19 @@ export function MeridianAppShell({
               </div>
 
               {/* Invite Friends Card */}
-              <div className="flex items-center justify-between gap-3 rounded-[22px] border border-[#161e2f]/[0.08] bg-white/75 px-4 py-3.5 dark:border-white/[0.08] dark:bg-[#141925]/92">
+              <div className="flex items-center justify-between gap-3 rounded-[22px] border border-[#161e2f]/[0.08] bg-white/65 px-4 py-3.5 dark:border-white/[0.08] dark:bg-[#1B1E23]/80">
                 <div className="min-w-0">
-                  <p className="text-[12.5px] font-semibold text-[#161e2f] dark:text-[#F5F3EF]">
+                  <p className="text-[12.5px] font-semibold text-[#161e2f] dark:text-[#F2F0EC]">
                     Bring your circle in
                   </p>
-                  <p className="mt-0.5 font-mono text-[11px] text-[#384358] dark:text-cyan-300/85">
+                  <p className="mt-0.5 font-mono text-[11px] text-[#384358] dark:text-[#B6B0A4]">
                     Code: {MERIDIAN_INVITE_CODE}
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => void handleCopyInvite()}
-                  className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-[#161e2f] px-3.5 text-[11.5px] font-semibold text-white transition-transform active:scale-[0.95] dark:bg-[#F5F3EF] dark:text-[#0B0D12]"
+                  className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-[#161e2f] px-3.5 text-[11.5px] font-semibold text-white transition-transform active:scale-[0.95] dark:bg-[#B6B0A4] dark:text-[#1B1E23] dark:hover:bg-[#c7c1b6]"
                 >
                   <Copy className="h-3 w-3" />
                   <span>{inviteCopied ? 'Copied' : 'Invite'}</span>
@@ -3409,7 +3405,7 @@ export function MeridianAppShell({
                 <div
                   key={room.id}
                   style={{ animationDelay: `${(idx + 2) * 40}ms` }}
-                  className="mrdn-row-in rounded-[22px] border border-[#161e2f]/[0.08] bg-white/65 p-3.5 backdrop-blur-xl dark:border-white/[0.08] dark:bg-[#141925]/92"
+                  className="mrdn-row-in rounded-[22px] border border-[#161e2f]/[0.08] bg-white/65 p-3.5 backdrop-blur-xl dark:border-white/[0.08] dark:bg-[#2B343B]"
                 >
                   <div className="flex items-center gap-3">
                     <MonogramBadge
@@ -3421,10 +3417,10 @@ export function MeridianAppShell({
                       isLive={room.isLive}
                     />
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-[14px] font-semibold text-[#161e2f] dark:text-[#F5F3EF]">
+                      <p className="truncate text-[14px] font-semibold text-[#161e2f] dark:text-[#F2F0EC]">
                         {room.name}
                       </p>
-                      <p className="truncate text-[12px] text-[#384358] dark:text-white/60">
+                      <p className="truncate text-[12px] text-[#384358] dark:text-[#B6B0A4]">
                         {room.memberCount} members
                       </p>
                     </div>
@@ -3433,14 +3429,14 @@ export function MeridianAppShell({
                       onClick={() => handleJoinDiscoverRoom(room)}
                       className={`mrdn-light-sweep h-8 shrink-0 whitespace-nowrap rounded-full px-3.5 text-[12px] font-semibold transition-[transform,background-color] duration-150 active:scale-[0.96] ${
                         room.joined
-                          ? 'border border-[#161e2f]/[0.08] bg-[#161e2f]/[0.06] text-[#161e2f] hover:bg-[#e5e2d9] dark:border-white/[0.10] dark:bg-white/[0.12] dark:text-[#F5F3EF] dark:hover:bg-white/[0.2]'
-                          : 'bg-[#161e2f] text-white hover:bg-[#242f49] dark:bg-[#F5F3EF] dark:text-[#0B0D12]'
+                          ? 'border border-[#161e2f]/[0.08] bg-[#161e2f]/[0.06] text-[#161e2f] hover:bg-[#e5e2d9] dark:border-white/[0.10] dark:bg-white/[0.12] dark:text-[#F2F0EC] dark:hover:bg-white/[0.2]'
+                          : 'bg-[#161e2f] text-white hover:bg-[#242f49] dark:bg-[#B6B0A4] dark:text-[#1B1E23] dark:hover:bg-[#c7c1b6]'
                       }`}
                     >
                       {room.joined ? 'Open' : 'Join'}
                     </button>
                   </div>
-                  <p className="mt-2 text-[12px] leading-snug text-[#384358] dark:text-white/60">
+                  <p className="mt-2 text-[12px] leading-snug text-[#384358] dark:text-[#B6B0A4]">
                     {room.description}
                   </p>
                 </div>
@@ -3451,19 +3447,19 @@ export function MeridianAppShell({
           {/* Clean rounded-t-2xl bottom fade strictly under the floating dock */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-24 rounded-t-2xl bg-gradient-to-t from-white/95 via-white/80 to-transparent backdrop-blur-[2px] dark:from-[#0D1017] dark:via-[#0D1017]/85 dark:to-transparent"
+            className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-24 rounded-t-2xl bg-gradient-to-t from-white/95 via-white/80 to-transparent backdrop-blur-[2px] dark:from-[#1B1E23] dark:via-[#1B1E23]/80 dark:to-transparent"
           />
 
           {/* Floating Bottom Liquid Glass Dock (z-20) */}
           <div className="absolute inset-x-0 bottom-0 z-20 flex items-center justify-center gap-2 px-3 pb-[calc(env(safe-area-inset-bottom)+1rem)]">
             <nav
               aria-label="Primary navigation"
-              className="mrdn-light-sweep relative grid w-full max-w-[288px] grid-cols-4 rounded-full border border-white/90 bg-white/88 p-1.5 shadow-[0_10px_30px_rgba(22,30,47,0.14)] backdrop-blur-2xl dark:border-white/[0.12] dark:bg-[#131722]/92 dark:shadow-2xl"
+              className="mrdn-light-sweep relative grid w-full max-w-[288px] grid-cols-4 rounded-full border border-white/90 bg-white/85 p-1.5 shadow-[0_10px_30px_rgba(22,30,47,0.14)] backdrop-blur-2xl dark:border-[#B6B0A4]/18 dark:bg-[#1B1E23]/88 dark:shadow-2xl"
             >
               <span
                 aria-hidden="true"
                 style={{ transform: `translate3d(${activeDockIndex * 100}%, 0, 0)` }}
-                className="mrdn-slide-pill pointer-events-none absolute bottom-1.5 left-1.5 top-1.5 z-0 w-[calc((100%-12px)/4)] rounded-full bg-[#161e2f] shadow-sm dark:bg-[#F5F3EF] dark:shadow-md"
+                className="mrdn-slide-pill pointer-events-none absolute bottom-1.5 left-1.5 top-1.5 z-0 w-[calc((100%-12px)/4)] rounded-full bg-[#161e2f] shadow-sm dark:bg-[#B6B0A4] dark:shadow-md"
               />
               {DOCK_OPTIONS.map(({ id, label, icon: Icon }) => {
                 const active = activeDockTabId === id;
@@ -3484,8 +3480,8 @@ export function MeridianAppShell({
                     aria-current={active ? 'page' : undefined}
                     className={`relative z-10 flex h-12 shrink-0 flex-col items-center justify-center gap-1 whitespace-nowrap rounded-full px-1 py-1 transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.94] ${
                       active
-                        ? 'text-white font-semibold dark:text-[#0B0D12]'
-                        : 'text-[#384358] hover:text-[#161e2f] dark:text-[#9CA3AF] dark:hover:text-[#F5F3EF]'
+                        ? 'text-white font-semibold dark:text-[#1B1E23]'
+                        : 'text-[#384358] hover:text-[#161e2f] dark:text-[#B6B0A4]/70 dark:hover:text-[#F2F0EC]'
                     }`}
                   >
                     <Icon className="relative z-10 h-[16px] w-[16px] shrink-0" />
@@ -3520,7 +3516,7 @@ export function MeridianAppShell({
         <main
           className={`mrdn-pane-center relative h-full min-h-0 flex-1 flex-col overflow-hidden rounded-none border-0 shadow-none backdrop-blur-none lg:rounded-[32px] lg:border lg:backdrop-blur-2xl ${
             isDark
-              ? 'border-white/[0.09] bg-[#0D1017]/95 text-[#F5F3EF] lg:bg-[#10141E]/90 lg:shadow-[0_24px_70px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,255,255,0.08)]'
+              ? 'border-white/[0.10] bg-[#2B343B] text-[#F2F0EC] lg:bg-[#2B343B]/90 lg:shadow-[0_20px_60px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(182,176,164,0.12)]'
               : 'border-white/70 bg-white text-[#161E2F] lg:bg-white/85 lg:shadow-[0_18px_50px_rgba(22,30,47,0.12),inset_0_1px_0_rgba(255,255,255,0.95)]'
           } ${
             mobileScreen === 'chat' ? `flex ${mobileSlideClass}` : 'hidden lg:flex'
@@ -3530,7 +3526,7 @@ export function MeridianAppShell({
           <header
             className={`relative z-20 flex shrink-0 items-center justify-between gap-2.5 border-b px-3.5 pb-3.5 pt-[calc(env(safe-area-inset-top,24px)+12px)] backdrop-blur-xl sm:gap-3 sm:px-6 lg:pt-5 ${
               isDark
-                ? 'border-white/[0.08] bg-[#10141E]/90 text-[#F5F3EF]'
+                ? 'border-white/[0.10] bg-[#2B343B]/90 text-[#F2F0EC]'
                 : 'border-white/70 bg-white/85 text-[#161E2F]'
             }`}
           >
@@ -4587,7 +4583,7 @@ export function MeridianAppShell({
                                     return (
                                       <div
                                         onClick={() => handleMessageDoubleTap(msg.id)}
-                                        className="relative w-[240px] max-w-full overflow-hidden rounded-2xl border border-white/[0.14] bg-gradient-to-br from-[#192136]/95 via-[#131826]/95 to-[#0F131F]/95 p-3.5 text-left text-[#F5F3EF] shadow-[0_12px_30px_rgba(0,0,0,0.45)] backdrop-blur-xl"
+                                        className="relative w-[240px] max-w-full overflow-hidden rounded-2xl border border-[#161E2F]/15 bg-white/85 p-3.5 text-left text-[#161E2F] shadow-[0_6px_18px_rgba(22,30,47,0.12)] backdrop-blur-xl dark:border-[#B6B0A4]/30 dark:bg-[#1B1E23] dark:text-[#F2F0EC] dark:shadow-[0_10px_26px_rgba(0,0,0,0.32)]"
                                       >
                                         {heartBurstMsgId === msg.id && (
                                           <span
@@ -4598,20 +4594,20 @@ export function MeridianAppShell({
                                           </span>
                                         )}
                                         <div className="flex items-center justify-between gap-2">
-                                          <span className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-white">
+                                          <span className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#161E2F] dark:text-[#F2F0EC]">
                                             {isWatchInvite ? (
-                                              <Tv className="h-4 w-4 text-rose-400" />
+                                              <Tv className="h-4 w-4 text-[#541a2e] dark:text-[#B6B0A4]" />
                                             ) : (
-                                              <Gamepad2 className="h-4 w-4 text-emerald-400" />
+                                              <Gamepad2 className="h-4 w-4 text-[#059669] dark:text-[#10B981]" />
                                             )}
                                             {isWatchInvite ? 'Watch-Together' : 'Game Arcade'}
                                           </span>
-                                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-2 py-0.5 text-[9.5px] font-semibold uppercase tracking-wider text-emerald-300">
-                                            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
+                                          <span className="inline-flex items-center gap-1 rounded-full bg-[#059669]/12 px-2 py-0.5 text-[9.5px] font-semibold uppercase tracking-wider text-[#059669] dark:bg-[#10B981]/15 dark:text-[#10B981]">
+                                            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#059669] dark:bg-[#10B981]" />
                                             Live
                                           </span>
                                         </div>
-                                        <p className="mt-1.5 text-[11.5px] leading-snug text-zinc-300">
+                                        <p className="mt-1.5 text-[11.5px] leading-snug text-[#384358] dark:text-[#B6B0A4]">
                                           {isWatchInvite
                                             ? 'Synced YouTube & OTT theater is open.'
                                             : 'Chess, Tic-Tac-Toe & RPS ready to play.'}
@@ -4624,13 +4620,13 @@ export function MeridianAppShell({
                                             if (isWatchInvite) setWatchOpen(true);
                                             else setGamesOpen(true);
                                           }}
-                                          className="mt-2.5 inline-flex h-8 w-full items-center justify-center rounded-xl bg-white text-[12px] font-semibold text-[#0B0D12] transition-transform active:scale-[0.96]"
+                                          className="mt-2.5 inline-flex h-8 w-full items-center justify-center rounded-xl bg-[#161e2f] text-[12px] font-semibold text-white transition-transform active:scale-[0.96] dark:bg-[#B6B0A4] dark:text-[#1B1E23] dark:hover:bg-[#c7c1b6]"
                                         >
                                           {isWatchInvite ? 'Join Room' : 'Play Now'}
                                         </button>
                                         <span
                                           title={formatExactDateTime(msg.timestamp)}
-                                          className="mt-1.5 flex items-center justify-end gap-1 text-[10px] tabular-nums text-white/65"
+                                          className="mt-1.5 flex items-center justify-end gap-1 text-[10px] tabular-nums opacity-75"
                                         >
                                           <span>{formatExactTime(msg.timestamp)}</span>
                                           {msg.deliveryState === 'sending' ? (
@@ -4647,7 +4643,7 @@ export function MeridianAppShell({
                                   return (
                                     <div
                                       onClick={() => handleMessageDoubleTap(msg.id)}
-                                      className={`relative w-full cursor-pointer break-words [overflow-wrap:anywhere] rounded-2xl border border-[#161E2F]/15 bg-[#161E2F]/85 ${bubblePadClass} ${msgTextClass} text-white shadow-[0_6px_18px_rgba(22,30,47,0.16)] backdrop-blur-xl dark:border-white/[0.12] dark:bg-gradient-to-br dark:from-[#263049]/95 dark:to-[#1C2336]/95 dark:text-[#F5F3EF] dark:shadow-[0_10px_24px_rgba(0,0,0,0.35)]`}
+                                      className={`relative w-full cursor-pointer break-words [overflow-wrap:anywhere] rounded-2xl border border-[#161E2F]/15 bg-[#161E2F]/85 ${bubblePadClass} ${msgTextClass} text-white shadow-[0_6px_18px_rgba(22,30,47,0.16)] backdrop-blur-xl dark:border-[#B6B0A4]/30 dark:bg-[#525E66]/70 dark:text-[#F2F0EC] dark:shadow-[0_6px_18px_rgba(0,0,0,0.22)]`}
                                     >
                                       {heartBurstMsgId === msg.id && (
                                         <span
@@ -4658,8 +4654,8 @@ export function MeridianAppShell({
                                         </span>
                                       )}
                                       {msg.replyTo && (
-                                        <div className="mb-1.5 border-l-2 border-[#ffa586]/80 pl-2 text-[11.5px] text-white/80 dark:border-cyan-400/70 dark:text-zinc-300">
-                                          <span className="font-semibold text-[#ffa586] dark:text-cyan-200">
+                                        <div className="mb-1.5 border-l-2 border-[#ffa586]/80 pl-2 text-[11.5px] text-white/80 dark:border-[#B6B0A4]/70 dark:text-[#B6B0A4]">
+                                          <span className="font-semibold text-[#ffa586] dark:text-[#F2F0EC]">
                                             {msg.replyTo.senderName}
                                           </span>
                                           <p className="truncate opacity-85">{msg.replyTo.text}</p>
@@ -5050,7 +5046,7 @@ export function MeridianAppShell({
                                 ) : msg.text ? (
                                   <div
                                     onClick={() => handleMessageDoubleTap(msg.id)}
-                                    className={`relative w-full cursor-pointer break-words [overflow-wrap:anywhere] rounded-2xl border border-[#161e2f]/[0.08] bg-white/80 ${bubblePadClass} ${msgTextClass} text-[#161e2f] shadow-[0_6px_18px_rgba(22,30,47,0.08)] backdrop-blur-xl dark:border-white/[0.10] dark:bg-[#171C29]/92 dark:text-[#F5F3EF] dark:shadow-[0_6px_18px_rgba(0,0,0,0.28)]`}
+                                    className={`relative w-full cursor-pointer break-words [overflow-wrap:anywhere] rounded-2xl border border-[#161e2f]/[0.08] bg-white/80 ${bubblePadClass} ${msgTextClass} text-[#161e2f] shadow-[0_6px_18px_rgba(22,30,47,0.08)] backdrop-blur-xl dark:border-white/[0.10] dark:bg-[#2B343B]/80 dark:text-[#F2F0EC] dark:shadow-[0_6px_18px_rgba(0,0,0,0.2)]`}
                                   >
                                     {heartBurstMsgId === msg.id && (
                                       <span
@@ -5246,9 +5242,9 @@ export function MeridianAppShell({
                 setShowJumpToBottom(false);
               }}
               aria-label="Jump to latest message"
-              className="mrdn-preview-in absolute bottom-3 left-1/2 z-30 inline-flex h-8 -translate-x-1/2 items-center gap-1.5 rounded-full border border-white/20 bg-[#131826]/92 px-3.5 text-[11.5px] font-semibold text-white shadow-[0_10px_28px_rgba(0,0,0,0.55)] backdrop-blur-xl transition-transform active:scale-[0.95]"
+              className="mrdn-preview-in absolute bottom-3 left-1/2 z-30 inline-flex h-8 -translate-x-1/2 items-center gap-1.5 rounded-full border border-white/85 bg-white/90 px-3.5 text-[11.5px] font-semibold text-[#161e2f] shadow-lg backdrop-blur-xl transition-transform active:scale-[0.95] dark:border-[#B6B0A4]/25 dark:bg-[#1B1E23]/95 dark:text-[#F2F0EC]"
             >
-              <ArrowDown className="h-3.5 w-3.5 text-cyan-300" />
+              <ArrowDown className="h-3.5 w-3.5 text-[#541a2e] dark:text-[#B6B0A4]" />
               <span>Latest</span>
             </button>
           )}
@@ -5384,12 +5380,12 @@ export function MeridianAppShell({
               <div
                 className={`flex h-[50px] min-w-0 flex-1 items-center gap-2 self-center rounded-full border pl-3.5 pr-1.5 backdrop-blur-xl transition-[transform,opacity,border-color] duration-200 focus-within:ring-1 sm:gap-2.5 sm:pl-4 sm:pr-2 ${
                   isDark
-                    ? 'bg-[#1A1F29]/92 text-[#F5F3EF] shadow-2xl'
-                    : 'bg-white/88 text-[#161E2F] shadow-[0_10px_30px_rgba(22,30,47,0.10)]'
+                    ? 'bg-[#2B343B]/90 text-[#F2F0EC] shadow-2xl'
+                    : 'bg-white/85 text-[#161E2F] shadow-[0_10px_30px_rgba(22,30,47,0.10)]'
                 } ${
                   /@meridian/i.test(draft)
                     ? `border-[#b51a2b]/50 ${accentMeta.ringClass} shadow-[0_0_20px_-8px_rgba(181,26,43,0.35)] dark:border-[#B6B0A4]/60 dark:shadow-[0_0_20px_-8px_rgba(182,176,164,0.35)]`
-                    : `${isDark ? 'border-white/[0.11]' : 'border-white/75'} focus-within:border-transparent ${accentMeta.focusRingClass}`
+                    : `${isDark ? 'border-white/[0.10]' : 'border-white/70'} focus-within:border-transparent ${accentMeta.focusRingClass}`
                 }`}
               >
                 <span className="flex shrink-0 items-center justify-center">
@@ -5495,7 +5491,7 @@ export function MeridianAppShell({
                   disabled={!hasActiveConversation}
                   aria-label="More attachments"
                   aria-expanded={composerPlusOpen}
-                  className={`flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-full border border-white/90 bg-white/88 text-[#161e2f] shadow-[0_10px_30px_rgba(22,30,47,0.14)] backdrop-blur-2xl transition-[transform,background-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-white/95 active:scale-[0.94] dark:border-white/[0.13] dark:bg-[#1A1F29]/92 dark:text-[#F5F3EF] dark:shadow-2xl dark:hover:bg-[#242B38] ${
+                  className={`flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-full border border-white/90 bg-white/85 text-[#161e2f] shadow-[0_10px_30px_rgba(22,30,47,0.14)] backdrop-blur-2xl transition-[transform,background-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-white/95 active:scale-[0.94] dark:border-[#B6B0A4]/18 dark:bg-[#1B1E23]/88 dark:text-[#F2F0EC] dark:shadow-2xl dark:hover:bg-[#525E66]/55 ${
                     composerPlusOpen ? 'rotate-45' : 'rotate-0'
                   }`}
                 >
@@ -5587,7 +5583,7 @@ export function MeridianAppShell({
           aria-label="Profile and Settings"
           className={`mrdn-drawer-in relative h-full min-h-0 w-full flex-col overflow-hidden rounded-none border-0 shadow-none backdrop-blur-none lg:w-[322px] lg:shrink-0 lg:rounded-[32px] lg:border lg:backdrop-blur-2xl xl:w-[336px] ${
             isDark
-              ? 'border-white/[0.09] bg-[#0D1017]/95 text-[#F5F3EF] lg:bg-[#10141E]/90 lg:shadow-[0_24px_70px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,255,255,0.08)]'
+              ? 'border-white/[0.10] bg-[#2B343B] text-[#F2F0EC] lg:bg-[#2B343B]/90 lg:shadow-[0_20px_60px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(182,176,164,0.12)]'
               : 'border-white/70 bg-white text-[#161E2F] lg:bg-white/85 lg:shadow-[0_18px_50px_rgba(22,30,47,0.12),inset_0_1px_0_rgba(255,255,255,0.95)]'
           } ${
             mobileScreen === 'profile'
@@ -6385,23 +6381,23 @@ export function MeridianAppShell({
           <form
             onSubmit={handleSaveLiveNote}
             onClick={(e) => e.stopPropagation()}
-            className="mrdn-sheet-up w-full max-w-[390px] rounded-t-[28px] border border-white/[0.12] bg-[#111622]/96 p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-[#F5F3EF] shadow-2xl sm:rounded-[28px] sm:pb-5"
+            className="mrdn-sheet-up w-full max-w-[390px] rounded-t-[28px] border border-white/70 bg-white p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-[#161E2F] shadow-2xl dark:border-white/[0.12] dark:bg-[#2B343B] dark:text-[#F2F0EC] sm:rounded-[28px] sm:pb-5"
           >
             <div className="mb-3 flex items-center justify-between">
               <div>
                 <h3
                   style={{ fontFamily: 'var(--font-display)' }}
-                  className="text-[16px] font-bold text-white"
+                  className="text-[16px] font-bold text-[#161E2F] dark:text-[#F2F0EC]"
                 >
                   Drop a Live Note
                 </h3>
-                <p className="text-[11.5px] text-white/55">Visible for 24h on your Updates hub</p>
+                <p className="text-[11.5px] text-[#384358] dark:text-[#B6B0A4]">Visible for 24h on your Updates hub</p>
               </div>
               <button
                 type="button"
                 onClick={() => setNoteModalOpen(false)}
                 aria-label="Close note composer"
-                className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-white/80 hover:bg-white/20"
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-[#161E2F]/[0.07] text-[#384358] hover:bg-[#161E2F]/[0.12] dark:bg-[#1B1E23] dark:text-[#B6B0A4] dark:hover:bg-[#525E66]"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -6417,8 +6413,8 @@ export function MeridianAppShell({
                     onClick={() => setNoteVibeId(v.id)}
                     className={`flex items-center justify-center gap-1.5 rounded-xl border px-2 py-2 text-[11.5px] font-medium transition-colors ${
                       selected
-                        ? 'border-cyan-400/60 bg-cyan-400/15 text-white'
-                        : 'border-white/[0.08] bg-white/[0.04] text-white/70 hover:text-white'
+                        ? 'border-[#161E2F] bg-[#161E2F] text-white dark:border-[#B6B0A4] dark:bg-[#B6B0A4] dark:text-[#1B1E23]'
+                        : 'border-[#161E2F]/[0.08] bg-[#161E2F]/[0.04] text-[#384358] hover:text-[#161E2F] dark:border-white/[0.08] dark:bg-[#1B1E23] dark:text-[#B6B0A4] dark:hover:text-[#F2F0EC]'
                     }`}
                   >
                     <span>{v.emoji}</span>
@@ -6435,15 +6431,15 @@ export function MeridianAppShell({
               value={noteDraft}
               onChange={(e) => setNoteDraft(e.target.value)}
               placeholder="What's your vibe right now?"
-              className="h-11 w-full rounded-xl border border-white/[0.12] bg-[#0B0E16] px-3.5 text-[14px] text-white outline-none placeholder:text-white/40 focus:border-cyan-400/60"
+              className="h-11 w-full rounded-xl border border-[#161E2F]/[0.10] bg-[#161E2F]/[0.04] px-3.5 text-[14px] text-[#161E2F] outline-none placeholder:text-[#384358]/60 focus:border-[#161E2F]/35 dark:border-white/[0.12] dark:bg-[#1B1E23] dark:text-[#F2F0EC] dark:placeholder:text-[#B6B0A4]/55 dark:focus:border-[#B6B0A4]/60"
             />
-            <div className="mt-1.5 flex items-center justify-between text-[11px] text-white/45">
+            <div className="mt-1.5 flex items-center justify-between text-[11px] text-[#384358] dark:text-[#B6B0A4]">
               <span>{noteDraft.length}/60</span>
               {liveNote && (
                 <button
                   type="button"
                   onClick={handleClearLiveNote}
-                  className="font-semibold text-rose-300 hover:underline"
+                  className="font-semibold text-[#b51a2b] hover:underline dark:text-[#F43F5E]"
                 >
                   Clear note
                 </button>
@@ -6453,7 +6449,7 @@ export function MeridianAppShell({
             <button
               type="submit"
               disabled={!noteDraft.trim()}
-              className="mt-3.5 flex h-11 w-full items-center justify-center rounded-full bg-white text-[13.5px] font-semibold text-[#0B0D12] transition-transform active:scale-[0.98] disabled:opacity-40"
+              className="mt-3.5 flex h-11 w-full items-center justify-center rounded-full bg-[#161E2F] text-[13.5px] font-semibold text-white transition-transform active:scale-[0.98] disabled:opacity-40 dark:bg-[#B6B0A4] dark:text-[#1B1E23]"
             >
               Share Live Note
             </button>

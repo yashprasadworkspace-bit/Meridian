@@ -759,7 +759,7 @@ export default function App({
     <div
       className={`relative h-[100dvh] w-full overflow-hidden overscroll-none ${
         isDark
-          ? 'bg-[#121419] text-[#F2F0EC]'
+          ? 'bg-[#1B1E23] text-[#F2F0EC]'
           : 'bg-gradient-to-br from-[#FFA586]/45 via-[#F3E7E2] to-[#E8D7CE] text-[#161E2F]'
       }`}
     >

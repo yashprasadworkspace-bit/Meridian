@@ -69,7 +69,7 @@ export const SpotifyStatusBadge = React.memo(function SpotifyStatusBadge({
   track,
   isAuthenticated = false,
   variant = 'card',
-  ringClassName = 'ring-2 ring-[#F2F0EC] dark:ring-[#0F1116]',
+  ringClassName = 'ring-2 ring-[#F2F0EC] dark:ring-[#1B1E23]',
   className = '',
 }: SpotifyStatusBadgeProps) {
   const prefersReducedMotion = useReducedMotion();
@@ -112,7 +112,7 @@ export const SpotifyStatusBadge = React.memo(function SpotifyStatusBadge({
         transition={{ duration: 0.2, ease: EASE_OUT }}
         title={`Spotify: ${label}`}
         aria-label={`Listening on Spotify: ${label}`}
-        className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#0F1116] ${ringClassName} ${className}`}
+        className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#1B1E23] ${ringClassName} ${className}`}
       >
         <SpotifyVectorMark className="h-3.5 w-3.5" />
       </motion.span>
@@ -129,7 +129,7 @@ export const SpotifyStatusBadge = React.memo(function SpotifyStatusBadge({
         className={`inline-flex max-w-[200px] items-center gap-1.5 rounded-full border border-[#1DB954]/25 bg-[#1DB954]/10 px-2 py-0.5 ${className}`}
       >
         <span className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-[#1DB954]" />
-        <span className="truncate text-[10.5px] font-medium text-[#161E2F] dark:text-[#F5F3EF]">
+        <span className="truncate text-[10.5px] font-medium text-[#161E2F] dark:text-[#F2F0EC]">
           {track.title}
         </span>
         {remainingLabel && (
@@ -161,16 +161,16 @@ export const SpotifyStatusBadge = React.memo(function SpotifyStatusBadge({
         ) : (
           <SpotifyVectorMark className="h-3.5 w-3.5" />
         )}
-        <span className="truncate text-[11.5px] font-medium text-[#1B1E23] dark:text-[#F5F3EF]">
+        <span className="truncate text-[11.5px] font-medium text-[#1B1E23] dark:text-[#F2F0EC]">
           {track.title}
         </span>
         <span
           aria-hidden="true"
-          className="shrink-0 text-[10.5px] text-[#6B6860] dark:text-[#B9B5AD]"
+          className="shrink-0 text-[10.5px] text-[#6B6860] dark:text-[#B6B0A4]"
         >
           -
         </span>
-        <span className="truncate text-[11px] text-[#6B6860] dark:text-[#B9B5AD]">
+        <span className="truncate text-[11px] text-[#6B6860] dark:text-[#B6B0A4]">
           {track.artist}
         </span>
         {remainingLabel && (
@@ -188,7 +188,7 @@ export const SpotifyStatusBadge = React.memo(function SpotifyStatusBadge({
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.24, ease: EASE_OUT }}
       aria-label={`Listening on Spotify: ${label}`}
-      className={`flex min-w-0 flex-col gap-1.5 rounded-xl border border-[#1B1E23]/[0.08] bg-[#FFFFFF] px-2.5 py-2 text-left dark:border-white/[0.10] dark:bg-[#1A1F29] ${className}`}
+      className={`flex min-w-0 flex-col gap-1.5 rounded-xl border border-[#1B1E23]/[0.08] bg-[#FFFFFF] px-2.5 py-2 text-left dark:border-white/[0.08] dark:bg-[#2B343B] ${className}`}
     >
       <div className="flex min-w-0 items-center gap-2.5">
         {track.albumArt && !imgFailed ? (
@@ -200,16 +200,16 @@ export const SpotifyStatusBadge = React.memo(function SpotifyStatusBadge({
             className="h-8 w-8 shrink-0 rounded-[4px] object-cover"
           />
         ) : (
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[4px] border border-[#1B1E23]/[0.08] bg-[#F2F0EC] text-[#6B6860] dark:border-white/[0.08] dark:bg-[#0F1116] dark:text-[#B9B5AD]">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[4px] border border-[#1B1E23]/[0.08] bg-[#F2F0EC] text-[#6B6860] dark:border-white/[0.08] dark:bg-[#1B1E23] dark:text-[#B6B0A4]">
             <Music className="h-3.5 w-3.5" strokeWidth={1.75} />
           </span>
         )}
 
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[12.5px] font-medium leading-tight text-[#1B1E23] dark:text-[#F5F3EF]">
+          <p className="truncate text-[12.5px] font-medium leading-tight text-[#1B1E23] dark:text-[#F2F0EC]">
             {track.title}
           </p>
-          <p className="mt-0.5 truncate text-[11px] leading-tight text-[#6B6860] dark:text-[#B9B5AD]">
+          <p className="mt-0.5 truncate text-[11px] leading-tight text-[#6B6860] dark:text-[#B6B0A4]">
             {track.artist}
           </p>
         </div>
@@ -219,7 +219,7 @@ export const SpotifyStatusBadge = React.memo(function SpotifyStatusBadge({
 
       {hasProgress && (
         <div className="flex items-center gap-2">
-          <span className="font-mono text-[9.5px] tabular-nums text-[#6B6860] dark:text-[#B9B5AD]">
+          <span className="font-mono text-[9.5px] tabular-nums text-[#6B6860] dark:text-[#B6B0A4]">
             {formatMs(safeProgressMs)}
           </span>
           <div className="h-1 flex-1 overflow-hidden rounded-full bg-[#1B1E23]/10 dark:bg-white/10">

@@ -83,31 +83,30 @@
 
 .dark,
 [data-theme="dark"] {
-  --bg-base: #0f1116;
-  --bg-surface: #13161d;
-  --bg-elevated: rgba(45, 52, 66, 0.52);
-  --bg-pane: rgba(24, 28, 37, 0.88);
-  --bg-pane-crisp: rgba(16, 19, 26, 0.9);
-  --bg-pane-solid: #1a1f29;
+  --bg-base: #1b1e23;
+  --bg-surface: #1b1e23;
+  --bg-elevated: rgba(82, 94, 102, 0.45);
+  --bg-pane: rgba(43, 52, 59, 0.9);
+  --bg-pane-crisp: rgba(27, 30, 35, 0.88);
+  --bg-pane-solid: #2b343b;
   --border-subtle: rgba(255, 255, 255, 0.08);
-  --border-strong: rgba(255, 255, 255, 0.13);
-  --border-top-highlight: rgba(255, 255, 255, 0.16);
-  --text-primary: #f5f3ef;
-  --text-secondary: #b9b5ad;
-  --text-muted: rgba(185, 181, 173, 0.72);
-  --accent-amber: #c7c1b6;
-  --accent-amber-deep: #a59f94;
+  --border-strong: rgba(255, 255, 255, 0.10);
+  --border-top-highlight: rgba(182, 176, 164, 0.12);
+  --text-primary: #f2f0ec;
+  --text-secondary: #b6b0a4;
+  --text-muted: rgba(182, 176, 164, 0.72);
+  --accent-amber: #b6b0a4;
+  --accent-amber-deep: #9c9588;
   --accent-emerald: #10b981;
-  --accent-cyan: #22d3ee;
+  --accent-cyan: #b6b0a4;
   --status-online: #10b981;
   --status-live: #f43f5e;
   --unread-bg: #f43f5e;
   --unread-fg: #ffffff;
-  --surface-hover: rgba(255, 255, 255, 0.06);
-  --surface-active: rgba(255, 255, 255, 0.10);
-  --surface-input: rgba(28, 33, 44, 0.86);
-  --pane-shadow: 0 24px 70px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.11);
-  --meriarc-ring: conic-gradient(from 0deg, #8b5cf6, #22d3ee, #ec4899, #8b5cf6);
+  --surface-hover: rgba(82, 94, 102, 0.35);
+  --surface-active: rgba(82, 94, 102, 0.45);
+  --surface-input: rgba(43, 52, 59, 0.8);
+  --pane-shadow: 0 20px 60px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(182, 176, 164, 0.12);
   color-scheme: dark;
 }
 
@@ -148,9 +147,9 @@
   background-color: rgba(22, 30, 47, 0.16);
 }
 
-/* Explicit Dark Mode canvas lock — deep obsidian #0F1116, zero gradient or sunset bleed */
+/* Explicit Dark Mode canvas lock — solid #1B1E23, zero gradient or sunset bleed */
 [data-theme="dark"] .mrdn-dark-canvas {
-  background-color: #0f1116 !important;
+  background-color: #1b1e23 !important;
   background-image: none !important;
 }
 
