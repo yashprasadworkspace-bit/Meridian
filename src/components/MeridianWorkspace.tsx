@@ -233,7 +233,28 @@ export function MeridianWorkspace({
 
   // Meriarc (24h stories) & Merishot (ephemeral snapshots) state
   // TODO: wire Supabase Storage + 24h expiry timestamp
-  const [meriarcs, setMeriarcs] = useState<MeriarcEntry[]>(INITIAL_MERIARCS);
+  const [meriarcs, setMeriarcs] = useState<MeriarcEntry[]>(() => {
+    try {
+      const saved = typeof window !== 'undefined' ? window.localStorage.getItem('meridian_meriarcs_v1') : null;
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {
+      // Ignore storage errors
+    }
+    return INITIAL_MERIARCS;
+  });
+
+  useEffect(() => {
+    try {
+      if (typeof window !== 'undefined') {
+        window.localStorage.setItem('meridian_meriarcs_v1', JSON.stringify(meriarcs));
+      }
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [meriarcs]);
   const [activeMeriarcId, setActiveMeriarcId] = useState<string | null>(null);
   const [createMeriarcOpen, setCreateMeriarcOpen] = useState(false);
   const [merishotComposerOpen, setMerishotComposerOpen] = useState(false);
@@ -772,6 +793,7 @@ export function MeridianWorkspace({
         ...prev,
       ];
     });
+    setActiveMeriarcId('arc-you');
     showToast('Meriarc posted');
   };
 
