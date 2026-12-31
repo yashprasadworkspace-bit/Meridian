@@ -6393,6 +6393,29 @@ export function MeridianAppShell({
                         </p>
                       </div>
                     </div>
+                    {typeof liveSpotify.track.durationMs === 'number' && liveSpotify.track.durationMs > 0 && (() => {
+                      const dur = liveSpotify.track.durationMs;
+                      const prog = Math.min(Math.max(0, liveSpotify.track.progressMs ?? 0), dur);
+                      const rem = Math.max(0, dur - prog);
+                      const fmt = (ms: number) => {
+                        const s = Math.floor(ms / 1000);
+                        return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+                      };
+                      return (
+                        <div className="mt-2.5">
+                          <div className="h-1 w-full overflow-hidden rounded-full bg-[#161e2f]/10 dark:bg-zinc-800">
+                            <div
+                              className="h-full rounded-full bg-emerald-500 transition-[width] duration-500"
+                              style={{ width: `${Math.min(100, (prog / dur) * 100)}%` }}
+                            />
+                          </div>
+                          <div className="mt-1 flex items-center justify-between text-[10px] font-medium tabular-nums text-[#384358] dark:text-[#B6B0A4]">
+                            <span>{fmt(prog)}</span>
+                            <span>-{fmt(rem)}</span>
+                          </div>
+                        </div>
+                      );
+                    })()}
                     <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-[#161e2f]/[0.08] pt-2 dark:border-zinc-800">
                       <span className="truncate text-[11px] text-[#384358] dark:text-[#B6B0A4]">
                         {liveSpotify.displayName
