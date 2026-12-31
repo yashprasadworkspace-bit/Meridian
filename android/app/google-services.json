@@ -14,6 +14,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "1045740214979-3pivurtod6it4pki2jff2r67jrfc5fsn.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.yashprasad.meridian",
+            "certificate_hash": "1766d0abd0e3f6796a724e08c321cf2b1e082958"
+          }
+        },
+        {
           "client_id": "1045740214979-92ktlfos432pcbfu621e4a55h7845v3f.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
