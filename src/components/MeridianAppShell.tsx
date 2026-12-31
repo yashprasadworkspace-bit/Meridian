@@ -5873,17 +5873,28 @@ export function MeridianAppShell({
               </div>
             )}
 
-            {/* Live Typing Status Indicator (#3) */}
-            {hasActiveConversation && draft.trim().length > 0 && (
-              <div className="mb-1.5 flex items-center gap-1.5 px-2 text-[11px] text-[#384358] dark:text-[#B6B0A4]">
-                <span className="flex items-center gap-[3px]">
-                  <span className="mrdn-typing-1 h-1.5 w-1.5 rounded-full bg-[#10B981]" />
-                  <span className="mrdn-typing-2 h-1.5 w-1.5 rounded-full bg-[#10B981]" />
-                  <span className="mrdn-typing-3 h-1.5 w-1.5 rounded-full bg-[#10B981]" />
-                </span>
-                <span>Typing to {activeConversation.name}...</span>
-              </div>
-            )}
+            {/* Animated Spotify Now-Playing Bar at Chat Bottom */}
+            {hasActiveConversation && (() => {
+              const peerNowPlaying = (activeConversation as { nowPlaying?: { title: string; artist?: string; isPlaying: boolean } }).nowPlaying;
+              const activeTrack = peerNowPlaying?.isPlaying
+                ? peerNowPlaying
+                : (liveSpotify.connected && liveSpotify.isPlaying && liveSpotify.track
+                    ? { title: liveSpotify.track.title, artist: liveSpotify.track.artist, isPlaying: true }
+                    : null);
+              if (!activeTrack) return null;
+              return (
+                <div className="mb-1.5 flex items-center gap-2 px-2 text-[11.5px] font-medium text-emerald-600 dark:text-emerald-400">
+                  <span aria-hidden="true" className="flex h-3 shrink-0 items-end gap-[2px]">
+                    <span className="h-full w-[2px] animate-pulse rounded-full bg-emerald-500" />
+                    <span className="h-2/3 w-[2px] animate-bounce rounded-full bg-emerald-500" />
+                    <span className="h-4/5 w-[2px] animate-pulse rounded-full bg-emerald-500" />
+                  </span>
+                  <span className="min-w-0 truncate">
+                    Listening to {activeTrack.title}{activeTrack.artist ? ` · ${activeTrack.artist}` : ''}
+                  </span>
+                </div>
+              );
+            })()}
 
             {/* Smart One-Tap Quick-Reply Chips (only when composer is empty and idle) */}
             {hasActiveConversation && !draft.trim() && !isRecordingVoice && !replyingTo && (
