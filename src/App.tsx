@@ -13,6 +13,7 @@ import { InviteGateWelcome } from './components/InviteGateWelcome';
 import { MeridianAppShell, type MeridianAppShellProps } from './components/MeridianAppShell';
 import { MeridianLogo } from './components/MeridianLogo';
 import { ReturningUserSplash } from './components/ReturningUserSplash';
+import { MeridianFirstLook } from './components/MeridianFirstLook';
 import {
   MERIDIAN_PROFILE_STORAGE_KEY,
   ONBOARDING_STORAGE_KEY,
@@ -85,6 +86,7 @@ export default function App({
   const [onboardingKey, setOnboardingKey] = useState(0);
   const [stage, setStage] = useState<Stage>('welcome');
   const [showBootSplash, setShowBootSplash] = useState(true);
+  const [showFirstLook, setShowFirstLook] = useState(true);
   const [authProfileReady, setAuthProfileReady] = useState(false);
   const [isExitingWelcome, setIsExitingWelcome] = useState(false);
   const [themePreference, setThemePreference] = useState<ThemePreference>(() =>
@@ -380,7 +382,7 @@ export default function App({
           : 'bg-gradient-to-br from-[#FFA586]/45 via-[#F3E7E2] to-[#E8D7CE] text-[#161E2F]'
       }`}
     >
-      {showBootSplash && (
+      {showBootSplash && firebaseUser && (
         <ReturningUserSplash onFinish={() => setShowBootSplash(false)} />
       )}
 
@@ -402,6 +404,9 @@ export default function App({
 
       {!firebaseUser ? (
         <div className="mrdn-portal-in h-full w-full">
+          {showFirstLook ? (
+            <MeridianFirstLook onContinue={() => setShowFirstLook(false)} />
+          ) : (
           <InviteGateWelcome
             isDark={isDark}
             onEmailPasswordAuth={handleEmailPasswordAuth}
@@ -410,6 +415,7 @@ export default function App({
             isExiting={isExitingWelcome}
             authRequired
           />
+          )}
         </div>
       ) : !authProfileReady ? (
         <div className="flex h-full items-center justify-center text-[13px] text-[#384358] dark:text-[#B6B0A4]">
