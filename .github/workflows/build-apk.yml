@@ -89,7 +89,7 @@ jobs:
         run: |
           expected="$(jq -er '.client[0].oauth_client[] | select(.client_type == 3) | .client_id' android/app/google-services.json)"
           generated="$(find android/app/build -type f -name values.xml \
-            -exec sed -nE 's/.*<string name="default_web_client_id">([^<]+)<\/string>.*/\1/p' {} + | head -n 1)"
+            -exec sed -nE 's/.*<string[^>]*name="default_web_client_id"[^>]*>([^<]+)<\/string>.*/\1/p' {} + | head -n 1)"
           if [ -z "$generated" ] || [ "$generated" != "$expected" ]; then
             echo "::error::The generated default_web_client_id does not match the Web OAuth client in google-services.json."
             exit 1
