@@ -289,7 +289,7 @@ export function InviteGateWelcome({
   authRequired = false,
   onGoogleAuth,
 }: InviteGateWelcomeProps) {
-  const [sheetOpen, setSheetOpen] = useState(authRequired);
+  const [sheetOpen, setSheetOpen] = useState(false);
   const [authMode, setAuthMode] = useState<'sign-in' | 'create-account'>('sign-in');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
