@@ -3,6 +3,8 @@ export interface SpotifyTrack {
   artist: string;
   albumArt?: string | null;
   isPlaying: boolean;
+  progressMs?: number;
+  durationMs?: number;
   trackUrl?: string;
 }
 

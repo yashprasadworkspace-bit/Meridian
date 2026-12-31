@@ -9,7 +9,7 @@ export type { SpotifyTrack };
 
 export interface SpotifyStatusBadgeProps {
   /** Real authenticated track payload from Spotify Web API. */
-  track?: SpotifyTrack | null;
+  track?: (SpotifyTrack & { progressMs?: number; durationMs?: number }) | null;
   /** Must be true (authenticated Spotify session) for the badge to render. */
   isAuthenticated?: boolean;
   /** Layout variant: 'card' for profile cards, 'row' for chat rows, 'avatar' for avatar corners. */
@@ -20,6 +20,13 @@ export interface SpotifyStatusBadgeProps {
 }
 
 const EASE_OUT = [0.22, 1, 0.36, 1] as const;
+
+function formatMs(ms: number): string {
+  const totalSeconds = Math.max(0, Math.floor(ms / 1000));
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return `${minutes}:${seconds.toString().padStart(2, '0')}`;
+}
 
 export function SpotifyVectorMark({
   className = 'h-4 w-4',
@@ -78,7 +85,18 @@ export const SpotifyStatusBadge = React.memo(function SpotifyStatusBadge({
     return null;
   }
 
-  const label = `${track.title} â€” ${track.artist}`;
+  const hasProgress =
+    typeof track.durationMs === 'number' &&
+    track.durationMs > 0 &&
+    typeof track.progressMs === 'number';
+  const progressPct = hasProgress
+    ? Math.min(100, Math.max(0, (track.progressMs! / track.durationMs!) * 100))
+    : 0;
+  const remainingLabel = hasProgress
+    ? `-${formatMs(track.durationMs! - track.progressMs!)}`
+    : null;
+
+  const label = `${track.title} — ${track.artist}`;
 
   if (variant === 'avatar') {
     return (
@@ -122,11 +140,16 @@ export const SpotifyStatusBadge = React.memo(function SpotifyStatusBadge({
           aria-hidden="true"
           className="shrink-0 text-[10.5px] text-[#6B6860] dark:text-[#B6B0A4]"
         >
-          Â·
+          ·
         </span>
         <span className="truncate text-[11px] text-[#6B6860] dark:text-[#B6B0A4]">
           {track.artist}
         </span>
+        {remainingLabel && (
+          <span className="ml-auto shrink-0 font-mono text-[10px] tabular-nums text-[#1DB954]">
+            {remainingLabel}
+          </span>
+        )}
       </motion.div>
     );
   }
@@ -137,32 +160,51 @@ export const SpotifyStatusBadge = React.memo(function SpotifyStatusBadge({
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.24, ease: EASE_OUT }}
       aria-label={`Listening on Spotify: ${label}`}
-      className={`flex min-w-0 items-center gap-2.5 rounded-xl border border-[#1B1E23]/[0.08] bg-[#FFFFFF] px-2.5 py-2 text-left dark:border-white/[0.08] dark:bg-[#2B343B] ${className}`}
+      className={`flex min-w-0 flex-col gap-1.5 rounded-xl border border-[#1B1E23]/[0.08] bg-[#FFFFFF] px-2.5 py-2 text-left dark:border-white/[0.08] dark:bg-[#2B343B] ${className}`}
     >
-      {track.albumArt && !imgFailed ? (
-        <img
-          src={track.albumArt}
-          alt={track.title}
-          referrerPolicy="no-referrer"
-          onError={() => setImgFailed(true)}
-          className="h-8 w-8 shrink-0 rounded-[4px] object-cover"
-        />
-      ) : (
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[4px] border border-[#1B1E23]/[0.08] bg-[#F2F0EC] text-[#6B6860] dark:border-white/[0.08] dark:bg-[#1B1E23] dark:text-[#B6B0A4]">
-          <Music className="h-3.5 w-3.5" strokeWidth={1.75} />
-        </span>
-      )}
+      <div className="flex min-w-0 items-center gap-2.5">
+        {track.albumArt && !imgFailed ? (
+          <img
+            src={track.albumArt}
+            alt={track.title}
+            referrerPolicy="no-referrer"
+            onError={() => setImgFailed(true)}
+            className="h-8 w-8 shrink-0 rounded-[4px] object-cover"
+          />
+        ) : (
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[4px] border border-[#1B1E23]/[0.08] bg-[#F2F0EC] text-[#6B6860] dark:border-white/[0.08] dark:bg-[#1B1E23] dark:text-[#B6B0A4]">
+            <Music className="h-3.5 w-3.5" strokeWidth={1.75} />
+          </span>
+        )}
 
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-[12.5px] font-medium leading-tight text-[#1B1E23] dark:text-[#F2F0EC]">
-          {track.title}
-        </p>
-        <p className="mt-0.5 truncate text-[11px] leading-tight text-[#6B6860] dark:text-[#B6B0A4]">
-          {track.artist}
-        </p>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[12.5px] font-medium leading-tight text-[#1B1E23] dark:text-[#F2F0EC]">
+            {track.title}
+          </p>
+          <p className="mt-0.5 truncate text-[11px] leading-tight text-[#6B6860] dark:text-[#B6B0A4]">
+            {track.artist}
+          </p>
+        </div>
+
+        <SpotifyVectorMark className="h-4 w-4 shrink-0" />
       </div>
 
-      <SpotifyVectorMark className="h-4 w-4 shrink-0" />
+      {hasProgress && (
+        <div className="flex items-center gap-2">
+          <span className="font-mono text-[9.5px] tabular-nums text-[#6B6860] dark:text-[#B6B0A4]">
+            {formatMs(track.progressMs!)}
+          </span>
+          <div className="h-1 flex-1 overflow-hidden rounded-full bg-[#1B1E23]/10 dark:bg-white/10">
+            <div
+              className="h-full rounded-full bg-[#1DB954] transition-[width] duration-700 ease-linear"
+              style={{ width: `${progressPct}%` }}
+            />
+          </div>
+          <span className="font-mono text-[9.5px] tabular-nums text-[#1DB954]">
+            {remainingLabel}
+          </span>
+        </div>
+      )}
     </motion.div>
   );
 });
