@@ -1954,7 +1954,7 @@ export function MeridianAppShell({
                 <Camera className="h-[16px] w-[16px]" />
               </button>
 
-              <div className="relative shrink-0" onClick={(e) => e.stopPropagation()}>
+              <div className="relative flex h-[50px] shrink-0 items-center" onClick={(e) => e.stopPropagation()}>
                 <button
                   type="button"
                   onClick={() => setLeftMenuOpen((prev) => !prev)}
@@ -3095,7 +3095,7 @@ export function MeridianAppShell({
                 <Phone className="h-[16px] w-[16px]" />
               </button>
 
-              <div className="relative shrink-0" onClick={(e) => e.stopPropagation()}>
+              <div className="relative flex h-[50px] shrink-0 items-center" onClick={(e) => e.stopPropagation()}>
                 <button
                   type="button"
                   onClick={() => setRightMenuOpen((prev) => !prev)}
@@ -4721,7 +4721,7 @@ export function MeridianAppShell({
                 )}
               </div>
 
-              <div className="relative shrink-0" onClick={(e) => e.stopPropagation()}>
+              <div className="relative flex h-[50px] shrink-0 items-center" onClick={(e) => e.stopPropagation()}>
                 <button
                   type="button"
                   onClick={() => setComposerPlusOpen((prev) => !prev)}
@@ -4867,7 +4867,7 @@ export function MeridianAppShell({
               ))}
             </div>
 
-            <div className="relative shrink-0" onClick={(e) => e.stopPropagation()}>
+            <div className="relative flex h-[50px] shrink-0 items-center" onClick={(e) => e.stopPropagation()}>
               <button
                 type="button"
                 onClick={() => setProfileMenuOpen((prev) => !prev)}
