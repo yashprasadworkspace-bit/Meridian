@@ -23,7 +23,8 @@ import {
   readStoredMeridianProfile,
   type MeridianProfileState,
 } from './components/WelcomeOnboarding';
-import { auth, signInWithGoogle } from './lib/firebase';
+import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
+import { auth, signInWithGoogle, storage } from './lib/firebase';
 import {
   addConversationQueueItem,
   createConversation,
@@ -281,6 +282,31 @@ export default function App({
     }
   }, []);
 
+  const handleSendFirebaseMedia: NonNullable<MeridianAppShellProps['onSendMedia']> =
+    useCallback(
+      async (payload) => {
+        if (!firebaseUser || !payload.file) return;
+        const safeName = payload.file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+        const storageRef = ref(
+          storage,
+          `meridian-media/${payload.conversationId}/${Date.now()}_${safeName}`
+        );
+        await uploadBytes(storageRef, payload.file, {
+          contentType: payload.file.type || (payload.mediaType === 'video' ? 'video/mp4' : 'image/jpeg'),
+        });
+        const downloadUrl = await getDownloadURL(storageRef);
+        const label =
+          payload.caption?.trim() ||
+          (payload.mediaType === 'video' ? `Sent a video: ${downloadUrl}` : `Sent a photo: ${downloadUrl}`);
+        await sendConversationMessage(payload.conversationId, {
+          senderId: firebaseUser.uid,
+          senderName: onboardingProfile?.userName || firebaseUser.displayName || 'You',
+          text: label,
+        });
+      },
+      [firebaseUser, onboardingProfile?.userName]
+    );
+
   const handleSendFirebaseMessage: NonNullable<MeridianAppShellProps['onSendMessage']> =
     useCallback(
       async (payload) => {
@@ -474,7 +500,7 @@ export default function App({
             onReorderQueue={handleReorderFirebaseQueue}
             onRemoveQueueItem={handleRemoveFirebaseQueueItem}
             onToggleReaction={handleFirebaseReaction}
-            onSendMedia={onSendMedia}
+            onSendMedia={onSendMedia ?? handleSendFirebaseMedia}
             onSendVoiceNote={onSendVoiceNote}
             onAskMeridian={onAskMeridian}
             onStartCall={onStartCall}

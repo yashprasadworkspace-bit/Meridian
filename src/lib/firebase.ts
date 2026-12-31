@@ -11,6 +11,7 @@ import {
   signInWithRedirect,
 } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
+import { getStorage } from 'firebase/storage';
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -35,6 +36,7 @@ export const auth = Capacitor.isNativePlatform()
   ? initializeAuth(app, { persistence: indexedDBLocalPersistence })
   : getAuth(app);
 export const db = getFirestore(app);
+export const storage = getStorage(app);
 
 // Complete any pending Google redirect sign-in when the app reloads
 if (!Capacitor.isNativePlatform()) {
