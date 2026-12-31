@@ -89,6 +89,7 @@ export default function App({
   const [showBootSplash, setShowBootSplash] = useState(true);
   const [showFirstLook, setShowFirstLook] = useState(true);
   const [authProfileReady, setAuthProfileReady] = useState(false);
+  const [authChecked, setAuthChecked] = useState(false);
   const [isExitingWelcome, setIsExitingWelcome] = useState(false);
   const [themePreference, setThemePreference] = useState<ThemePreference>(() =>
     readStoredThemePreference()
@@ -118,6 +119,7 @@ export default function App({
 
   useEffect(() => {
     return onAuthStateChanged(auth, (user) => {
+      setAuthChecked(true);
       setFirebaseUser(user);
       setFirebaseError(null);
       if (!user) {
@@ -431,7 +433,9 @@ export default function App({
         />
       )}
 
-      {!firebaseUser ? (
+      {!authChecked ? (
+        <ReturningUserSplash onFinish={() => {}} />
+      ) : !firebaseUser ? (
         <div className="mrdn-portal-in h-full w-full">
           {showFirstLook ? (
             <MeridianFirstLook onContinue={() => setShowFirstLook(false)} />
