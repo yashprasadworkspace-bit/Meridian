@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { App as CapacitorApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import {
+  ArrowDown,
   ArrowUp,
   Bell,
   BellOff,
@@ -292,6 +293,45 @@ const DOCK_OPTIONS: { id: DockTab; label: string; icon: typeof MessageCircle }[]
   { id: 'profile', label: 'Profile', icon: User },
 ];
 
+const LIVE_NOTE_STORAGE_KEY = 'meridian_live_note_v1';
+
+interface LiveCircleNote {
+  emoji: string;
+  label: string;
+  text: string;
+  updatedAt: string;
+  glow: string;
+}
+
+const LIVE_NOTE_VIBES: { id: string; emoji: string; label: string; glow: string }[] = [
+  { id: 'vibing', emoji: '✨', label: 'Vibing', glow: 'from-violet-500/35 to-cyan-400/20' },
+  { id: 'watching', emoji: '🍿', label: 'Watching', glow: 'from-rose-500/35 to-amber-400/20' },
+  { id: 'gaming', emoji: '🎮', label: 'Gaming', glow: 'from-emerald-500/35 to-teal-400/20' },
+  { id: 'music', emoji: '🎧', label: 'Music', glow: 'from-[#1DB954]/35 to-emerald-400/20' },
+  { id: 'coffee', emoji: '☕', label: 'Coffee', glow: 'from-amber-500/35 to-orange-400/20' },
+  { id: 'latenight', emoji: '🌙', label: 'Late night', glow: 'from-indigo-500/35 to-purple-500/20' },
+];
+
+function readStoredLiveNote(): LiveCircleNote | null {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return null;
+    const raw = window.localStorage.getItem(LIVE_NOTE_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<LiveCircleNote>;
+    if (typeof parsed.text !== 'string' || !parsed.text.trim()) return null;
+    return {
+      emoji: typeof parsed.emoji === 'string' ? parsed.emoji : '✨',
+      label: typeof parsed.label === 'string' ? parsed.label : 'Vibing',
+      text: parsed.text.trim().slice(0, 60),
+      updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : nowISO(),
+      glow:
+        typeof parsed.glow === 'string' ? parsed.glow : 'from-violet-500/35 to-cyan-400/20',
+    };
+  } catch {
+    return null;
+  }
+}
+
 /** Highlights `@mentions` using the user's selected accent color inside message prose. */
 function renderMessageWithMentions(
   text: string,
@@ -569,6 +609,14 @@ export function MeridianAppShell({
   const [isRecordingVoice, setIsRecordingVoice] = useState(false);
   const [voiceRecSeconds, setVoiceRecSeconds] = useState(0);
   const [playingVoiceMsgId, setPlayingVoiceMsgId] = useState<string | null>(null);
+  const [showJumpToBottom, setShowJumpToBottom] = useState(false);
+  const [heartBurstMsgId, setHeartBurstMsgId] = useState<string | null>(null);
+  const [heartBurstKey, setHeartBurstKey] = useState(0);
+  const lastMsgTapRef = useRef<{ id: string; at: number }>({ id: '', at: 0 });
+  const [liveNote, setLiveNote] = useState<LiveCircleNote | null>(() => readStoredLiveNote());
+  const [noteModalOpen, setNoteModalOpen] = useState(false);
+  const [noteDraft, setNoteDraft] = useState('');
+  const [noteVibeId, setNoteVibeId] = useState('vibing');
   const [miniPlayer, setMiniPlayer] = useState<{
     kind: 'music' | 'watch';
     title: string;
@@ -785,6 +833,10 @@ export function MeridianAppShell({
         setEditProfileOpen(false);
         return;
       }
+      if (noteModalOpen) {
+        setNoteModalOpen(false);
+        return;
+      }
       if (createModalState.open) {
         setCreateModalState((prev) => ({ ...prev, open: false }));
         return;
@@ -868,6 +920,7 @@ export function MeridianAppShell({
     lightboxState,
     mobileScreen,
     navigateMobileScreen,
+    noteModalOpen,
     openMsgMenuId,
     passcodeModalState.open,
     profileMenuOpen,
@@ -1751,6 +1804,56 @@ export function MeridianAppShell({
     });
   };
 
+  const handleSaveLiveNote = (e?: React.FormEvent) => {
+    e?.preventDefault();
+    const trimmed = noteDraft.trim().slice(0, 60);
+    if (!trimmed) return;
+    const vibe = LIVE_NOTE_VIBES.find((v) => v.id === noteVibeId) ?? LIVE_NOTE_VIBES[0];
+    const next: LiveCircleNote = {
+      emoji: vibe.emoji,
+      label: vibe.label,
+      text: trimmed,
+      updatedAt: nowISO(),
+      glow: vibe.glow,
+    };
+    setLiveNote(next);
+    try {
+      window.localStorage.setItem(LIVE_NOTE_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // Ignore storage restrictions
+    }
+    setNoteModalOpen(false);
+    triggerHaptic(10);
+    showToast('Live note posted for 24h');
+  };
+
+  const handleClearLiveNote = () => {
+    setLiveNote(null);
+    setNoteDraft('');
+    try {
+      window.localStorage.removeItem(LIVE_NOTE_STORAGE_KEY);
+    } catch {
+      // Ignore storage restrictions
+    }
+    setNoteModalOpen(false);
+    showToast('Live note cleared');
+  };
+
+  const handleMessageDoubleTap = (msgId: string) => {
+    const now = Date.now();
+    if (lastMsgTapRef.current.id === msgId && now - lastMsgTapRef.current.at < 290) {
+      lastMsgTapRef.current = { id: '', at: 0 };
+      setHeartBurstMsgId(msgId);
+      setHeartBurstKey((k) => k + 1);
+      handleToggleReaction(msgId, '❤️');
+      window.setTimeout(() => {
+        setHeartBurstMsgId((cur) => (cur === msgId ? null : cur));
+      }, 780);
+    } else {
+      lastMsgTapRef.current = { id: msgId, at: now };
+    }
+  };
+
   const handleToggleReaction = (msgId: string, emoji: string) => {
     triggerHaptic(10);
     setMessagesByConv((prev) => {
@@ -2143,20 +2246,20 @@ export function MeridianAppShell({
     <div
       className={`relative z-0 h-[100dvh] w-full overflow-hidden overscroll-none antialiased ${
         isDark
-          ? 'bg-[#1B1E23] text-[#F2F0EC]'
+          ? 'bg-[#090B10] text-[#F5F3EF]'
           : 'bg-gradient-to-br from-[#FFA586]/45 via-[#F3E7E2] to-[#E8D7CE] text-[#161E2F]'
       }`}
     >
-      {/* Strictly gated ambient radial orbs - zero sunset red/peach in Dark Mode */}
+      {/* Strictly gated ambient radial orbs - deep obsidian aurora in Dark Mode */}
       {isDark ? (
         <>
           <div
             aria-hidden="true"
-            className="mrdn-orb-a pointer-events-none fixed -left-[12%] -top-[18%] z-0 hidden h-[560px] w-[560px] rounded-full bg-[#525E66]/20 blur-[120px] lg:block"
+            className="mrdn-orb-a pointer-events-none fixed -left-[16%] -top-[18%] z-0 h-[420px] w-[420px] rounded-full bg-indigo-500/[0.11] blur-[110px] lg:h-[580px] lg:w-[580px]"
           />
           <div
             aria-hidden="true"
-            className="mrdn-orb-b pointer-events-none fixed -bottom-[18%] -right-[10%] z-0 hidden h-[540px] w-[540px] rounded-full bg-[#B6B0A4]/10 blur-[120px] lg:block"
+            className="mrdn-orb-b pointer-events-none fixed -bottom-[18%] -right-[14%] z-0 h-[400px] w-[400px] rounded-full bg-cyan-400/[0.08] blur-[110px] lg:h-[540px] lg:w-[540px]"
           />
         </>
       ) : (
@@ -2200,7 +2303,7 @@ export function MeridianAppShell({
         <aside
           className={`mrdn-pane-left relative h-full min-h-0 w-full flex-col overflow-hidden rounded-none border-0 shadow-none backdrop-blur-none lg:w-[356px] lg:shrink-0 lg:rounded-[32px] lg:border lg:backdrop-blur-2xl xl:w-[372px] ${
             isDark
-              ? 'border-white/[0.10] bg-[#2B343B] text-[#F2F0EC] lg:bg-[#2B343B]/90 lg:shadow-[0_20px_60px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(182,176,164,0.12)]'
+              ? 'border-white/[0.09] bg-[#0D1017]/95 text-[#F5F3EF] lg:bg-[#10141E]/90 lg:shadow-[0_24px_70px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,255,255,0.08)]'
               : 'border-white/70 bg-white text-[#161E2F] lg:bg-white/85 lg:shadow-[0_18px_50px_rgba(22,30,47,0.12),inset_0_1px_0_rgba(255,255,255,0.95)]'
           } ${
             mobileScreen === 'list' ? `flex ${mobileSlideClass}` : 'hidden lg:flex'
@@ -3024,61 +3127,289 @@ export function MeridianAppShell({
             </div>
           )}
 
-          {/* UPDATES TAB (merisnap updates + Watch-Together & Games hub) */}
+          {/* UPDATES TAB - Live Social Hub (Circle Notes + Featured Lounge + Quick Launch + Stories + Invite) */}
           {dockTab === 'updates' && (
-            <div className="meridian-scroll-subtle min-h-0 flex-1 space-y-3 overflow-y-auto px-5 pb-24 pt-1">
+            <div className="meridian-scroll-subtle min-h-0 flex-1 space-y-4 overflow-y-auto px-5 pb-28 pt-1">
+              {/* Live Circle Notes (24h Vibe Bubbles) */}
+              <div>
+                <div className="mb-2 flex items-center justify-between">
+                  <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#384358] dark:text-[#9CA3AF]">
+                    Live Notes
+                  </span>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/12 px-2 py-0.5 font-mono text-[9.5px] font-semibold uppercase text-[#059669] dark:text-emerald-300">
+                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
+                    24h
+                  </span>
+                </div>
+                <div className="no-scrollbar flex items-stretch gap-2.5 overflow-x-auto pb-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNoteDraft(liveNote?.text ?? '');
+                      if (liveNote) {
+                        const match = LIVE_NOTE_VIBES.find((v) => v.label === liveNote.label);
+                        setNoteVibeId(match?.id ?? 'vibing');
+                      }
+                      setNoteModalOpen(true);
+                    }}
+                    className={`mrdn-row-in group relative flex w-[132px] shrink-0 flex-col justify-between overflow-hidden rounded-[22px] border p-3 text-left transition-[transform,border-color] duration-150 active:scale-[0.97] ${
+                      liveNote
+                        ? `border-white/[0.14] bg-gradient-to-br ${liveNote.glow} via-[#151A25] to-[#111520]`
+                        : 'border-dashed border-[#161e2f]/20 bg-white/60 hover:border-[#161e2f]/35 dark:border-white/[0.18] dark:bg-[#141925]/90 dark:hover:border-cyan-400/50'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-[16px] ring-1 ring-white/15">
+                        {liveNote ? liveNote.emoji : '✨'}
+                      </span>
+                      <span className="rounded-full bg-black/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-[#161e2f] dark:bg-white/10 dark:text-white/80">
+                        {liveNote ? 'Edit' : 'New'}
+                      </span>
+                    </div>
+                    <div className="mt-2.5">
+                      <p className="line-clamp-2 text-[12px] font-semibold leading-snug text-[#161e2f] dark:text-[#F5F3EF]">
+                        {liveNote ? liveNote.text : 'Drop a vibe note'}
+                      </p>
+                      <p className="mt-0.5 text-[10px] text-[#384358] dark:text-white/55">
+                        {liveNote ? `${liveNote.label} · ${formatExactTime(liveNote.updatedAt)}` : 'Share what you are up to'}
+                      </p>
+                    </div>
+                  </button>
+
+                  {LIVE_NOTE_VIBES.slice(0, 4).map((preset) => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => {
+                        setNoteVibeId(preset.id);
+                        setNoteDraft(preset.label === 'Music' ? 'Listening on repeat' : preset.label === 'Watching' ? 'Anyone up for a movie?' : preset.label === 'Gaming' ? 'Squad up for a quick match' : 'Chilling in Meridian');
+                        setNoteModalOpen(true);
+                      }}
+                      className={`mrdn-row-in flex w-[96px] shrink-0 flex-col items-start justify-between rounded-[22px] border border-[#161e2f]/[0.08] bg-gradient-to-br ${preset.glow} to-white/80 p-3 text-left transition-transform duration-150 active:scale-[0.96] dark:border-white/[0.08] dark:to-[#131823]/95`}
+                    >
+                      <span className="text-[18px]">{preset.emoji}</span>
+                      <span className="text-[11px] font-semibold text-[#161e2f] dark:text-[#F5F3EF]">
+                        {preset.label}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Hero Featured Lounge Card */}
+              <div className="mrdn-row-in relative overflow-hidden rounded-[26px] border border-white/[0.12] bg-gradient-to-br from-indigo-600/30 via-[#141926] to-cyan-500/20 p-4 shadow-[0_18px_50px_-14px_rgba(0,0,0,0.65)]">
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -right-8 -top-10 h-32 w-32 rounded-full bg-cyan-400/25 blur-2xl"
+                />
+                <div className="relative z-10">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-cyan-200 backdrop-blur-md">
+                    <Sparkles className="h-3 w-3" />
+                    Tonight&apos;s Lounge
+                  </span>
+                  <h2
+                    style={{ fontFamily: 'var(--font-display)' }}
+                    className="mt-2.5 text-[19px] font-bold leading-tight tracking-tight text-white"
+                  >
+                    Watch, play, and hang out live
+                  </h2>
+                  <p className="mt-1 text-[12px] leading-relaxed text-zinc-300">
+                    Launch synced YouTube movie nights, challenge friends to Chess or Tic-Tac-Toe, or snap a 24h merisnap.
+                  </p>
+                  <div className="mt-3.5 flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        triggerHaptic(10);
+                        setWatchOpen(true);
+                      }}
+                      className="mrdn-light-sweep inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full bg-white px-3.5 text-[12px] font-semibold text-[#0B0D12] shadow-md transition-transform active:scale-[0.96]"
+                    >
+                      <Play className="h-3.5 w-3.5 fill-current" />
+                      <span>Movie Night</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        triggerHaptic(10);
+                        setGamesInitialTab('chess');
+                        setGamesOpen(true);
+                      }}
+                      className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3.5 text-[12px] font-semibold text-white backdrop-blur-md transition-colors hover:bg-white/20 active:scale-[0.96]"
+                    >
+                      <Gamepad2 className="h-3.5 w-3.5 text-emerald-300" />
+                      <span>Games Arcade</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* 2x2 Quick-Action Glass Cards */}
               <div className="mrdn-row-in grid grid-cols-2 gap-2.5">
                 <button
                   type="button"
-                  onClick={() => setWatchOpen(true)}
-                  className="mrdn-light-sweep flex items-center justify-center gap-2 whitespace-nowrap rounded-2xl border border-[#161e2f]/[0.08] bg-white/65 py-3 text-[13px] font-medium text-[#161e2f] shadow-sm backdrop-blur-xl transition-[transform,background-color] duration-150 hover:bg-white/75 active:scale-[0.96] dark:border-white/[0.08] dark:bg-[#2B343B] dark:text-[#F2F0EC] dark:shadow-none dark:hover:bg-[#525E66]/45"
+                  onClick={() => {
+                    triggerHaptic(8);
+                    setWatchOpen(true);
+                  }}
+                  className="flex flex-col items-start gap-2 rounded-[22px] border border-[#161e2f]/[0.08] bg-white/75 p-3.5 text-left backdrop-blur-xl transition-[transform,border-color] duration-150 active:scale-[0.96] dark:border-white/[0.08] dark:bg-[#141925]/92 dark:hover:border-rose-400/35"
                 >
-                  <Tv className="h-4 w-4 shrink-0 text-[#541a2e] dark:text-[#B6B0A4]" />
-                  <span>Watch-Together</span>
+                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-rose-500/15 text-rose-400">
+                    <Tv className="h-4 w-4" />
+                  </span>
+                  <div>
+                    <p className="text-[13px] font-semibold text-[#161e2f] dark:text-[#F5F3EF]">Watch-Together</p>
+                    <p className="text-[10.5px] text-[#384358] dark:text-white/55">YouTube &amp; OTT</p>
+                  </div>
                 </button>
                 <button
                   type="button"
-                  onClick={() => setGamesOpen(true)}
-                  className="mrdn-light-sweep flex items-center justify-center gap-2 whitespace-nowrap rounded-2xl border border-[#161e2f]/[0.08] bg-white/65 py-3 text-[13px] font-medium text-[#161e2f] shadow-sm backdrop-blur-xl transition-[transform,background-color] duration-150 hover:bg-white/75 active:scale-[0.96] dark:border-white/[0.08] dark:bg-[#2B343B] dark:text-[#F2F0EC] dark:shadow-none dark:hover:bg-[#525E66]/45"
+                  onClick={() => {
+                    triggerHaptic(8);
+                    setGamesInitialTab('ttt');
+                    setGamesOpen(true);
+                  }}
+                  className="flex flex-col items-start gap-2 rounded-[22px] border border-[#161e2f]/[0.08] bg-white/75 p-3.5 text-left backdrop-blur-xl transition-[transform,border-color] duration-150 active:scale-[0.96] dark:border-white/[0.08] dark:bg-[#141925]/92 dark:hover:border-emerald-400/35"
                 >
-                  <Gamepad2 className="h-4 w-4 shrink-0 text-[#059669] dark:text-[#10b981]" />
-                  <span>Games</span>
+                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-400">
+                    <Trophy className="h-4 w-4" />
+                  </span>
+                  <div>
+                    <p className="text-[13px] font-semibold text-[#161e2f] dark:text-[#F5F3EF]">Arcade</p>
+                    <p className="text-[10.5px] text-[#384358] dark:text-white/55">Chess, TTT &amp; RPS</p>
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerHaptic(8);
+                    setCameraTarget('story');
+                  }}
+                  className="flex flex-col items-start gap-2 rounded-[22px] border border-[#161e2f]/[0.08] bg-white/75 p-3.5 text-left backdrop-blur-xl transition-[transform,border-color] duration-150 active:scale-[0.96] dark:border-white/[0.08] dark:bg-[#141925]/92 dark:hover:border-cyan-400/35"
+                >
+                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-cyan-500/15 text-cyan-400">
+                    <Camera className="h-4 w-4" />
+                  </span>
+                  <div>
+                    <p className="text-[13px] font-semibold text-[#161e2f] dark:text-[#F5F3EF]">New Merisnap</p>
+                    <p className="text-[10.5px] text-[#384358] dark:text-white/55">24h story camera</p>
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerHaptic(8);
+                    if (hasActiveConversation) {
+                      setDraft('@meridian pick a movie for tonight');
+                      setDockTab('chats');
+                      navigateMobileScreen('chat');
+                    } else if (conversations.length > 0) {
+                      handleSelectConversation(conversations[0].id);
+                      setDraft('@meridian pick a movie for tonight');
+                    } else {
+                      setCreateModalState({ open: true, defaultMode: 'room' });
+                    }
+                  }}
+                  className="flex flex-col items-start gap-2 rounded-[22px] border border-[#161e2f]/[0.08] bg-white/75 p-3.5 text-left backdrop-blur-xl transition-[transform,border-color] duration-150 active:scale-[0.96] dark:border-white/[0.08] dark:bg-[#141925]/92 dark:hover:border-violet-400/35"
+                >
+                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-500/15 text-violet-300">
+                    <Sparkles className="h-4 w-4" />
+                  </span>
+                  <div>
+                    <p className="text-[13px] font-semibold text-[#161e2f] dark:text-[#F5F3EF]">Ask @meridian</p>
+                    <p className="text-[10.5px] text-[#384358] dark:text-white/55">AI room co-host</p>
+                  </div>
                 </button>
               </div>
 
-              <div className="pt-1">
-                <p className="mb-2 text-[12px] font-medium text-[#384358] dark:text-[#B6B0A4]">merisnap updates</p>
-                <div className="no-scrollbar flex gap-2.5 overflow-x-auto pb-1">
-                  {stories
-                    .filter((s) => !s.isMe)
-                    .map((story, idx) => (
-                      <button
-                        key={story.id}
-                        type="button"
-                        style={{ animationDelay: `${idx * 40}ms` }}
-                        onClick={() => handleStoryClick(story)}
-                        className="mrdn-row-in mrdn-light-sweep relative h-24 w-20 shrink-0 whitespace-nowrap overflow-hidden rounded-2xl border border-[#161e2f]/[0.08] transition-transform duration-150 active:scale-[0.96] dark:border-white/20"
-                      >
-                        <GlassMediaTile
-                          title={story.name}
-                          initials={story.initials}
-                          gradient={story.cardGradient}
-                          surfaceMode="media"
-                        />
-                        <span className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
-                        <span className="mrdn-keep-white absolute bottom-1.5 left-2 text-[11px] font-semibold text-white">
-                          {story.name}
-                        </span>
-                      </button>
-                    ))}
+              {/* Merisnap 24h Stories */}
+              <div className="pt-0.5">
+                <div className="mb-2 flex items-center justify-between">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#384358] dark:text-[#9CA3AF]">
+                    Merisnap Stories
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setCameraTarget('story')}
+                    className="text-[11px] font-semibold text-[#541a2e] hover:underline dark:text-cyan-300"
+                  >
+                    + Add Story
+                  </button>
                 </div>
+                {stories.filter((s) => !s.isMe).length > 0 ? (
+                  <div className="no-scrollbar flex gap-2.5 overflow-x-auto pb-1">
+                    {stories
+                      .filter((s) => !s.isMe)
+                      .map((story, idx) => (
+                        <button
+                          key={story.id}
+                          type="button"
+                          style={{ animationDelay: `${idx * 40}ms` }}
+                          onClick={() => handleStoryClick(story)}
+                          className="mrdn-row-in mrdn-light-sweep relative h-28 w-24 shrink-0 overflow-hidden rounded-2xl border border-[#161e2f]/[0.08] p-[2px] transition-transform duration-150 active:scale-[0.96] dark:border-cyan-400/40"
+                        >
+                          <GlassMediaTile
+                            title={story.name}
+                            initials={story.initials}
+                            gradient={story.cardGradient}
+                            surfaceMode="media"
+                          />
+                          <span className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent" />
+                          <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-emerald-500/85 px-1.5 py-0.5 text-[8.5px] font-bold uppercase text-white">
+                            Live
+                          </span>
+                          <span className="mrdn-keep-white absolute bottom-2 left-2 right-2 truncate text-left text-[11px] font-semibold text-white">
+                            {story.name}
+                          </span>
+                        </button>
+                      ))}
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setCameraTarget('story')}
+                    className="flex w-full items-center gap-3 rounded-[22px] border border-dashed border-[#161e2f]/18 bg-white/55 px-4 py-3.5 text-left transition-colors hover:bg-white/75 dark:border-white/[0.14] dark:bg-[#131824]/80 dark:hover:border-cyan-400/45"
+                  >
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-500/30 to-cyan-400/30 text-cyan-300 ring-1 ring-white/15">
+                      <Camera className="h-4 w-4" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[13px] font-semibold text-[#161e2f] dark:text-[#F5F3EF]">
+                        Share your first 24h moment
+                      </p>
+                      <p className="text-[11px] text-[#384358] dark:text-white/55">
+                        Tap to capture a photo or clip with live filters
+                      </p>
+                    </div>
+                  </button>
+                )}
+              </div>
+
+              {/* Invite Friends Card */}
+              <div className="flex items-center justify-between gap-3 rounded-[22px] border border-[#161e2f]/[0.08] bg-white/75 px-4 py-3.5 dark:border-white/[0.08] dark:bg-[#141925]/92">
+                <div className="min-w-0">
+                  <p className="text-[12.5px] font-semibold text-[#161e2f] dark:text-[#F5F3EF]">
+                    Bring your circle in
+                  </p>
+                  <p className="mt-0.5 font-mono text-[11px] text-[#384358] dark:text-cyan-300/85">
+                    Code: {MERIDIAN_INVITE_CODE}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void handleCopyInvite()}
+                  className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-[#161e2f] px-3.5 text-[11.5px] font-semibold text-white transition-transform active:scale-[0.95] dark:bg-[#F5F3EF] dark:text-[#0B0D12]"
+                >
+                  <Copy className="h-3 w-3" />
+                  <span>{inviteCopied ? 'Copied' : 'Invite'}</span>
+                </button>
               </div>
 
               {discoverRooms.map((room, idx) => (
                 <div
                   key={room.id}
                   style={{ animationDelay: `${(idx + 2) * 40}ms` }}
-                  className="mrdn-row-in rounded-[22px] border border-[#161e2f]/[0.08] bg-white/65 p-3.5 backdrop-blur-xl dark:border-white/[0.08] dark:bg-[#2B343B]"
+                  className="mrdn-row-in rounded-[22px] border border-[#161e2f]/[0.08] bg-white/65 p-3.5 backdrop-blur-xl dark:border-white/[0.08] dark:bg-[#141925]/92"
                 >
                   <div className="flex items-center gap-3">
                     <MonogramBadge
@@ -3090,10 +3421,10 @@ export function MeridianAppShell({
                       isLive={room.isLive}
                     />
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-[14px] font-semibold text-[#161e2f] dark:text-[#F2F0EC]">
+                      <p className="truncate text-[14px] font-semibold text-[#161e2f] dark:text-[#F5F3EF]">
                         {room.name}
                       </p>
-                      <p className="truncate text-[12px] text-[#384358] dark:text-[#B6B0A4]">
+                      <p className="truncate text-[12px] text-[#384358] dark:text-white/60">
                         {room.memberCount} members
                       </p>
                     </div>
@@ -3102,43 +3433,37 @@ export function MeridianAppShell({
                       onClick={() => handleJoinDiscoverRoom(room)}
                       className={`mrdn-light-sweep h-8 shrink-0 whitespace-nowrap rounded-full px-3.5 text-[12px] font-semibold transition-[transform,background-color] duration-150 active:scale-[0.96] ${
                         room.joined
-                          ? 'border border-[#161e2f]/[0.08] bg-[#161e2f]/[0.06] text-[#161e2f] hover:bg-[#e5e2d9] dark:border-white/[0.10] dark:bg-white/[0.12] dark:text-[#F2F0EC] dark:hover:bg-white/[0.2]'
-                          : 'bg-[#161e2f] text-white hover:bg-[#242f49] dark:bg-[#B6B0A4] dark:text-[#1B1E23] dark:hover:bg-[#c7c1b6]'
+                          ? 'border border-[#161e2f]/[0.08] bg-[#161e2f]/[0.06] text-[#161e2f] hover:bg-[#e5e2d9] dark:border-white/[0.10] dark:bg-white/[0.12] dark:text-[#F5F3EF] dark:hover:bg-white/[0.2]'
+                          : 'bg-[#161e2f] text-white hover:bg-[#242f49] dark:bg-[#F5F3EF] dark:text-[#0B0D12]'
                       }`}
                     >
                       {room.joined ? 'Open' : 'Join'}
                     </button>
                   </div>
-                  <p className="mt-2 text-[12px] leading-snug text-[#384358] dark:text-[#B6B0A4]">
+                  <p className="mt-2 text-[12px] leading-snug text-[#384358] dark:text-white/60">
                     {room.description}
                   </p>
                 </div>
               ))}
-              {stories.filter((story) => !story.isMe).length === 0 &&
-                discoverRooms.length === 0 && (
-                  <p className="py-8 text-center text-[13px] text-[#384358] dark:text-[#B6B0A4]">
-                    No activity yet
-                  </p>
-                )}
             </div>
           )}
 
           {/* Clean rounded-t-2xl bottom fade strictly under the floating dock */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-20 rounded-t-2xl bg-gradient-to-t from-white/95 via-white/80 to-transparent backdrop-blur-[2px] dark:from-[#1B1E23] dark:via-[#1B1E23]/80 dark:to-transparent"
+            className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-24 rounded-t-2xl bg-gradient-to-t from-white/95 via-white/80 to-transparent backdrop-blur-[2px] dark:from-[#0D1017] dark:via-[#0D1017]/85 dark:to-transparent"
           />
 
           {/* Floating Bottom Liquid Glass Dock (z-20) */}
           <div className="absolute inset-x-0 bottom-0 z-20 flex items-center justify-center gap-2 px-3 pb-[calc(env(safe-area-inset-bottom)+1rem)]">
             <nav
               aria-label="Primary navigation"
-              className="mrdn-light-sweep relative grid w-full max-w-[276px] grid-cols-4 rounded-full border border-white/90 bg-white/85 p-1.5 shadow-[0_10px_30px_rgba(22,30,47,0.14)] backdrop-blur-2xl dark:border-[#B6B0A4]/18 dark:bg-[#1B1E23]/88 dark:shadow-2xl"
+              className="mrdn-light-sweep relative grid w-full max-w-[288px] grid-cols-4 rounded-full border border-white/90 bg-white/88 p-1.5 shadow-[0_10px_30px_rgba(22,30,47,0.14)] backdrop-blur-2xl dark:border-white/[0.12] dark:bg-[#131722]/92 dark:shadow-2xl"
             >
               <span
                 aria-hidden="true"
                 style={{ transform: `translate3d(${activeDockIndex * 100}%, 0, 0)` }}
-                className="mrdn-slide-pill pointer-events-none absolute bottom-1.5 left-1.5 top-1.5 z-0 w-[calc((100%-12px)/4)] rounded-full bg-[#161e2f] shadow-sm dark:bg-[#B6B0A4] dark:shadow-md"
+                className="mrdn-slide-pill pointer-events-none absolute bottom-1.5 left-1.5 top-1.5 z-0 w-[calc((100%-12px)/4)] rounded-full bg-[#161e2f] shadow-sm dark:bg-[#F5F3EF] dark:shadow-md"
               />
               {DOCK_OPTIONS.map(({ id, label, icon: Icon }) => {
                 const active = activeDockTabId === id;
@@ -3157,13 +3482,13 @@ export function MeridianAppShell({
                     }}
                     aria-label={label}
                     aria-current={active ? 'page' : undefined}
-                    className={`relative z-10 flex h-11 shrink-0 flex-col items-center justify-center gap-0.5 whitespace-nowrap rounded-full px-1 transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.94] ${
+                    className={`relative z-10 flex h-12 shrink-0 flex-col items-center justify-center gap-1 whitespace-nowrap rounded-full px-1 py-1 transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.94] ${
                       active
-                        ? 'text-white font-semibold dark:text-[#1B1E23]'
-                        : 'text-[#384358] hover:text-[#161e2f] dark:text-[#B6B0A4]/70 dark:hover:text-[#F2F0EC]'
+                        ? 'text-white font-semibold dark:text-[#0B0D12]'
+                        : 'text-[#384358] hover:text-[#161e2f] dark:text-[#9CA3AF] dark:hover:text-[#F5F3EF]'
                     }`}
                   >
-                    <Icon className="relative z-10 h-[17px] w-[17px] shrink-0" />
+                    <Icon className="relative z-10 h-[16px] w-[16px] shrink-0" />
                     <span className="relative z-10 text-[9.5px] font-semibold leading-none">{label}</span>
                     {id === 'chats' && totalUnreadCount > 0 && (
                       <span
@@ -3195,7 +3520,7 @@ export function MeridianAppShell({
         <main
           className={`mrdn-pane-center relative h-full min-h-0 flex-1 flex-col overflow-hidden rounded-none border-0 shadow-none backdrop-blur-none lg:rounded-[32px] lg:border lg:backdrop-blur-2xl ${
             isDark
-              ? 'border-white/[0.10] bg-[#2B343B] text-[#F2F0EC] lg:bg-[#2B343B]/90 lg:shadow-[0_20px_60px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(182,176,164,0.12)]'
+              ? 'border-white/[0.09] bg-[#0D1017]/95 text-[#F5F3EF] lg:bg-[#10141E]/90 lg:shadow-[0_24px_70px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,255,255,0.08)]'
               : 'border-white/70 bg-white text-[#161E2F] lg:bg-white/85 lg:shadow-[0_18px_50px_rgba(22,30,47,0.12),inset_0_1px_0_rgba(255,255,255,0.95)]'
           } ${
             mobileScreen === 'chat' ? `flex ${mobileSlideClass}` : 'hidden lg:flex'
@@ -3205,7 +3530,7 @@ export function MeridianAppShell({
           <header
             className={`relative z-20 flex shrink-0 items-center justify-between gap-2.5 border-b px-3.5 pb-3.5 pt-[calc(env(safe-area-inset-top,24px)+12px)] backdrop-blur-xl sm:gap-3 sm:px-6 lg:pt-5 ${
               isDark
-                ? 'border-white/[0.10] bg-[#2B343B]/90 text-[#F2F0EC]'
+                ? 'border-white/[0.08] bg-[#10141E]/90 text-[#F5F3EF]'
                 : 'border-white/70 bg-white/85 text-[#161E2F]'
             }`}
           >
@@ -3622,7 +3947,9 @@ export function MeridianAppShell({
             onScroll={(e) => {
               const el = e.currentTarget;
               const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
-              isNearBottomRef.current = distanceFromBottom < 140;
+              const nearBottom = distanceFromBottom < 140;
+              isNearBottomRef.current = nearBottom;
+              setShowJumpToBottom((cur) => (cur === !nearBottom ? cur : !nearBottom));
             }}
             className={`meridian-scroll-subtle relative z-10 flex-1 overflow-y-auto px-4 pb-4 pt-9 transition-opacity duration-200 sm:px-6 ${
               showActiveChatLockOverlay ? 'pointer-events-none select-none opacity-40' : ''
@@ -4253,52 +4580,130 @@ export function MeridianAppShell({
                                   </div>
                                 </form>
                               ) : msg.text ? (
-                                <div className={`w-full break-words [overflow-wrap:anywhere] rounded-2xl border border-[#161E2F]/15 bg-[#161E2F]/85 ${bubblePadClass} ${msgTextClass} text-white shadow-[0_6px_18px_rgba(22,30,47,0.16)] backdrop-blur-xl dark:border-[#B6B0A4]/30 dark:bg-[#525E66]/70 dark:text-[#F2F0EC] dark:shadow-[0_6px_18px_rgba(0,0,0,0.22)]`}>
-                                  {msg.replyTo && (
-                                    <div className="mb-1.5 border-l-2 border-[#ffa586]/80 pl-2 text-[11.5px] text-white/80 dark:border-[#B6B0A4]/70 dark:text-[#B6B0A4]">
-                                      <span className="font-semibold text-[#ffa586] dark:text-[#F2F0EC]">
-                                        {msg.replyTo.senderName}
-                                      </span>
-                                      <p className="truncate opacity-85">{msg.replyTo.text}</p>
-                                    </div>
-                                  )}
-                                  <p>{renderMessageWithMentions(msg.text, accentMeta.outgoingMentionClass)}</p>
-                                  <span
-                                    title={formatExactDateTime(msg.timestamp)}
-                                    className="mt-1 flex items-center justify-end gap-1 text-[10px] tabular-nums opacity-75"
-                                  >
-                                    <span>{formatExactTime(msg.timestamp)}</span>
-                                    {msg.edited && <span>(edited)</span>}
-                                    {msg.deliveryState === 'sending' ? (
-                                      <span
-                                        aria-label="Sending"
-                                        className="inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-current opacity-80"
-                                      />
-                                    ) : msg.deliveryState === 'failed' ? (
-                                      <button
-                                        type="button"
-                                        onClick={(ev) => {
-                                          ev.stopPropagation();
-                                          handleRetryMessage(msg);
-                                        }}
-                                        className="ml-0.5 inline-flex items-center gap-0.5 rounded-full bg-rose-500/20 px-1.5 py-0.5 text-[9.5px] font-semibold text-rose-200 hover:bg-rose-500/35"
+                                (() => {
+                                  const isWatchInvite = /^Started a Watch-Together room/i.test(msg.text);
+                                  const isGameInvite = /^Invited you to Play Game/i.test(msg.text);
+                                  if (isWatchInvite || isGameInvite) {
+                                    return (
+                                      <div
+                                        onClick={() => handleMessageDoubleTap(msg.id)}
+                                        className="relative w-[240px] max-w-full overflow-hidden rounded-2xl border border-white/[0.14] bg-gradient-to-br from-[#192136]/95 via-[#131826]/95 to-[#0F131F]/95 p-3.5 text-left text-[#F5F3EF] shadow-[0_12px_30px_rgba(0,0,0,0.45)] backdrop-blur-xl"
                                       >
-                                        <RotateCcw className="h-2.5 w-2.5" />
-                                        Retry
-                                      </button>
-                                    ) : msg.deliveryState === 'seen' || msg.read ? (
-                                      <CheckCheck
-                                        aria-label="Seen"
-                                        className="h-3 w-3 text-[#34D399]"
-                                      />
-                                    ) : (
-                                      <Check
-                                        aria-label="Sent"
-                                        className="h-3 w-3 opacity-85"
-                                      />
-                                    )}
-                                  </span>
-                                </div>
+                                        {heartBurstMsgId === msg.id && (
+                                          <span
+                                            key={heartBurstKey}
+                                            className="mrdn-burst-pop pointer-events-none absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2 text-3xl"
+                                          >
+                                            ❤️
+                                          </span>
+                                        )}
+                                        <div className="flex items-center justify-between gap-2">
+                                          <span className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-white">
+                                            {isWatchInvite ? (
+                                              <Tv className="h-4 w-4 text-rose-400" />
+                                            ) : (
+                                              <Gamepad2 className="h-4 w-4 text-emerald-400" />
+                                            )}
+                                            {isWatchInvite ? 'Watch-Together' : 'Game Arcade'}
+                                          </span>
+                                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-2 py-0.5 text-[9.5px] font-semibold uppercase tracking-wider text-emerald-300">
+                                            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
+                                            Live
+                                          </span>
+                                        </div>
+                                        <p className="mt-1.5 text-[11.5px] leading-snug text-zinc-300">
+                                          {isWatchInvite
+                                            ? 'Synced YouTube & OTT theater is open.'
+                                            : 'Chess, Tic-Tac-Toe & RPS ready to play.'}
+                                        </p>
+                                        <button
+                                          type="button"
+                                          onClick={(ev) => {
+                                            ev.stopPropagation();
+                                            triggerHaptic(10);
+                                            if (isWatchInvite) setWatchOpen(true);
+                                            else setGamesOpen(true);
+                                          }}
+                                          className="mt-2.5 inline-flex h-8 w-full items-center justify-center rounded-xl bg-white text-[12px] font-semibold text-[#0B0D12] transition-transform active:scale-[0.96]"
+                                        >
+                                          {isWatchInvite ? 'Join Room' : 'Play Now'}
+                                        </button>
+                                        <span
+                                          title={formatExactDateTime(msg.timestamp)}
+                                          className="mt-1.5 flex items-center justify-end gap-1 text-[10px] tabular-nums text-white/65"
+                                        >
+                                          <span>{formatExactTime(msg.timestamp)}</span>
+                                          {msg.deliveryState === 'sending' ? (
+                                            <span className="inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-current" />
+                                          ) : msg.deliveryState === 'seen' || msg.read ? (
+                                            <CheckCheck className="h-3 w-3 text-[#34D399]" />
+                                          ) : (
+                                            <Check className="h-3 w-3 opacity-85" />
+                                          )}
+                                        </span>
+                                      </div>
+                                    );
+                                  }
+                                  return (
+                                    <div
+                                      onClick={() => handleMessageDoubleTap(msg.id)}
+                                      className={`relative w-full cursor-pointer break-words [overflow-wrap:anywhere] rounded-2xl border border-[#161E2F]/15 bg-[#161E2F]/85 ${bubblePadClass} ${msgTextClass} text-white shadow-[0_6px_18px_rgba(22,30,47,0.16)] backdrop-blur-xl dark:border-white/[0.12] dark:bg-gradient-to-br dark:from-[#263049]/95 dark:to-[#1C2336]/95 dark:text-[#F5F3EF] dark:shadow-[0_10px_24px_rgba(0,0,0,0.35)]`}
+                                    >
+                                      {heartBurstMsgId === msg.id && (
+                                        <span
+                                          key={heartBurstKey}
+                                          className="mrdn-burst-pop pointer-events-none absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2 text-3xl"
+                                        >
+                                          ❤️
+                                        </span>
+                                      )}
+                                      {msg.replyTo && (
+                                        <div className="mb-1.5 border-l-2 border-[#ffa586]/80 pl-2 text-[11.5px] text-white/80 dark:border-cyan-400/70 dark:text-zinc-300">
+                                          <span className="font-semibold text-[#ffa586] dark:text-cyan-200">
+                                            {msg.replyTo.senderName}
+                                          </span>
+                                          <p className="truncate opacity-85">{msg.replyTo.text}</p>
+                                        </div>
+                                      )}
+                                      <p>{renderMessageWithMentions(msg.text, accentMeta.outgoingMentionClass)}</p>
+                                      <span
+                                        title={formatExactDateTime(msg.timestamp)}
+                                        className="mt-1 flex items-center justify-end gap-1 text-[10px] tabular-nums opacity-75"
+                                      >
+                                        <span>{formatExactTime(msg.timestamp)}</span>
+                                        {msg.edited && <span>(edited)</span>}
+                                        {msg.deliveryState === 'sending' ? (
+                                          <span
+                                            aria-label="Sending"
+                                            className="inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-current opacity-80"
+                                          />
+                                        ) : msg.deliveryState === 'failed' ? (
+                                          <button
+                                            type="button"
+                                            onClick={(ev) => {
+                                              ev.stopPropagation();
+                                              handleRetryMessage(msg);
+                                            }}
+                                            className="ml-0.5 inline-flex items-center gap-0.5 rounded-full bg-rose-500/20 px-1.5 py-0.5 text-[9.5px] font-semibold text-rose-200 hover:bg-rose-500/35"
+                                          >
+                                            <RotateCcw className="h-2.5 w-2.5" />
+                                            Retry
+                                          </button>
+                                        ) : msg.deliveryState === 'seen' || msg.read ? (
+                                          <CheckCheck
+                                            aria-label="Seen"
+                                            className="h-3 w-3 text-[#34D399]"
+                                          />
+                                        ) : (
+                                          <Check
+                                            aria-label="Sent"
+                                            className="h-3 w-3 opacity-85"
+                                          />
+                                        )}
+                                      </span>
+                                    </div>
+                                  );
+                                })()
                               ) : null}
                               {msg.voiceDuration && (
                                 <div className="flex w-[220px] items-center gap-2.5 rounded-2xl border border-[#161E2F]/15 bg-[#161E2F]/85 px-3 py-2.5 text-white shadow-[0_6px_18px_rgba(22,30,47,0.16)] backdrop-blur-xl dark:border-[#B6B0A4]/30 dark:bg-[#525E66]/70 dark:text-[#F2F0EC] dark:shadow-[0_6px_18px_rgba(0,0,0,0.22)]">
@@ -4643,7 +5048,18 @@ export function MeridianAppShell({
                                     </span>
                                   </div>
                                 ) : msg.text ? (
-                                  <div className={`w-full break-words [overflow-wrap:anywhere] rounded-2xl border border-[#161e2f]/[0.08] bg-white/80 ${bubblePadClass} ${msgTextClass} text-[#161e2f] shadow-[0_6px_18px_rgba(22,30,47,0.08)] backdrop-blur-xl dark:border-white/[0.10] dark:bg-[#2B343B]/80 dark:text-[#F2F0EC] dark:shadow-[0_6px_18px_rgba(0,0,0,0.2)]`}>
+                                  <div
+                                    onClick={() => handleMessageDoubleTap(msg.id)}
+                                    className={`relative w-full cursor-pointer break-words [overflow-wrap:anywhere] rounded-2xl border border-[#161e2f]/[0.08] bg-white/80 ${bubblePadClass} ${msgTextClass} text-[#161e2f] shadow-[0_6px_18px_rgba(22,30,47,0.08)] backdrop-blur-xl dark:border-white/[0.10] dark:bg-[#171C29]/92 dark:text-[#F5F3EF] dark:shadow-[0_6px_18px_rgba(0,0,0,0.28)]`}
+                                  >
+                                    {heartBurstMsgId === msg.id && (
+                                      <span
+                                        key={heartBurstKey}
+                                        className="mrdn-burst-pop pointer-events-none absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2 text-3xl"
+                                      >
+                                        ❤️
+                                      </span>
+                                    )}
                                     <p>{renderMessageWithMentions(msg.text, accentMeta.mentionClass)}</p>
                                     <span
                                       title={formatExactDateTime(msg.timestamp)}
@@ -4820,6 +5236,22 @@ export function MeridianAppShell({
               <div ref={messagesEndRef} />
             </div>
           </div>
+
+          {/* Floating Jump-to-Latest Pill */}
+          {showJumpToBottom && hasActiveConversation && (
+            <button
+              type="button"
+              onClick={() => {
+                messagesEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+                setShowJumpToBottom(false);
+              }}
+              aria-label="Jump to latest message"
+              className="mrdn-preview-in absolute bottom-3 left-1/2 z-30 inline-flex h-8 -translate-x-1/2 items-center gap-1.5 rounded-full border border-white/20 bg-[#131826]/92 px-3.5 text-[11.5px] font-semibold text-white shadow-[0_10px_28px_rgba(0,0,0,0.55)] backdrop-blur-xl transition-transform active:scale-[0.95]"
+            >
+              <ArrowDown className="h-3.5 w-3.5 text-cyan-300" />
+              <span>Latest</span>
+            </button>
+          )}
           </div>
 
           {/* Live Now 40px Mini-Player Bar (Music Listen Along / Watch-Together / Minimized Call) */}
@@ -5155,7 +5587,7 @@ export function MeridianAppShell({
           aria-label="Profile and Settings"
           className={`mrdn-drawer-in relative h-full min-h-0 w-full flex-col overflow-hidden rounded-none border-0 shadow-none backdrop-blur-none lg:w-[322px] lg:shrink-0 lg:rounded-[32px] lg:border lg:backdrop-blur-2xl xl:w-[336px] ${
             isDark
-              ? 'border-white/[0.10] bg-[#2B343B] text-[#F2F0EC] lg:bg-[#2B343B]/90 lg:shadow-[0_20px_60px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(182,176,164,0.12)]'
+              ? 'border-white/[0.09] bg-[#0D1017]/95 text-[#F5F3EF] lg:bg-[#10141E]/90 lg:shadow-[0_24px_70px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,255,255,0.08)]'
               : 'border-white/70 bg-white text-[#161E2F] lg:bg-white/85 lg:shadow-[0_18px_50px_rgba(22,30,47,0.12),inset_0_1px_0_rgba(255,255,255,0.95)]'
           } ${
             mobileScreen === 'profile'
@@ -5929,8 +6361,104 @@ export function MeridianAppShell({
         <StoryViewerModal
           story={activeStory}
           onReply={handleStoryReply}
+          onDeleteSlide={(storyId, slideId) => {
+            setStories((prev) =>
+              prev.map((s) =>
+                s.id === storyId ? { ...s, slides: s.slides.filter((sl) => sl.id !== slideId) } : s
+              )
+            );
+            showToast('Story slide deleted');
+          }}
           onClose={() => setActiveStoryId(null)}
         />
+      )}
+
+      {/* Live Circle Note Composer Modal */}
+      {noteModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Drop a live note"
+          onClick={() => setNoteModalOpen(false)}
+          className="mrdn-backdrop-in fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 backdrop-blur-md sm:items-center sm:p-4"
+        >
+          <form
+            onSubmit={handleSaveLiveNote}
+            onClick={(e) => e.stopPropagation()}
+            className="mrdn-sheet-up w-full max-w-[390px] rounded-t-[28px] border border-white/[0.12] bg-[#111622]/96 p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-[#F5F3EF] shadow-2xl sm:rounded-[28px] sm:pb-5"
+          >
+            <div className="mb-3 flex items-center justify-between">
+              <div>
+                <h3
+                  style={{ fontFamily: 'var(--font-display)' }}
+                  className="text-[16px] font-bold text-white"
+                >
+                  Drop a Live Note
+                </h3>
+                <p className="text-[11.5px] text-white/55">Visible for 24h on your Updates hub</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setNoteModalOpen(false)}
+                aria-label="Close note composer"
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-white/80 hover:bg-white/20"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mb-3 grid grid-cols-3 gap-1.5">
+              {LIVE_NOTE_VIBES.map((v) => {
+                const selected = noteVibeId === v.id;
+                return (
+                  <button
+                    key={v.id}
+                    type="button"
+                    onClick={() => setNoteVibeId(v.id)}
+                    className={`flex items-center justify-center gap-1.5 rounded-xl border px-2 py-2 text-[11.5px] font-medium transition-colors ${
+                      selected
+                        ? 'border-cyan-400/60 bg-cyan-400/15 text-white'
+                        : 'border-white/[0.08] bg-white/[0.04] text-white/70 hover:text-white'
+                    }`}
+                  >
+                    <span>{v.emoji}</span>
+                    <span>{v.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <input
+              type="text"
+              autoFocus
+              maxLength={60}
+              value={noteDraft}
+              onChange={(e) => setNoteDraft(e.target.value)}
+              placeholder="What's your vibe right now?"
+              className="h-11 w-full rounded-xl border border-white/[0.12] bg-[#0B0E16] px-3.5 text-[14px] text-white outline-none placeholder:text-white/40 focus:border-cyan-400/60"
+            />
+            <div className="mt-1.5 flex items-center justify-between text-[11px] text-white/45">
+              <span>{noteDraft.length}/60</span>
+              {liveNote && (
+                <button
+                  type="button"
+                  onClick={handleClearLiveNote}
+                  className="font-semibold text-rose-300 hover:underline"
+                >
+                  Clear note
+                </button>
+              )}
+            </div>
+
+            <button
+              type="submit"
+              disabled={!noteDraft.trim()}
+              className="mt-3.5 flex h-11 w-full items-center justify-center rounded-full bg-white text-[13.5px] font-semibold text-[#0B0D12] transition-transform active:scale-[0.98] disabled:opacity-40"
+            >
+              Share Live Note
+            </button>
+          </form>
+        </div>
       )}
 
       {/* Full-Screen Media Lightbox - z-50 */}

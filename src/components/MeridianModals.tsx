@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Camera,
   Check,
@@ -14,6 +14,7 @@ import {
   RotateCcw,
   Send,
   ShieldCheck,
+  Trash2,
   Tv,
   X,
 } from 'lucide-react';
@@ -54,10 +55,12 @@ const STORY_SLIDE_MS = 5000;
 export function StoryViewerModal({
   story,
   onReply,
+  onDeleteSlide,
   onClose,
 }: {
   story: StoryUser;
   onReply: (story: StoryUser, text: string) => void;
+  onDeleteSlide?: (storyId: string, slideId: string) => void;
   onClose: () => void;
 }) {
   const [index, setIndex] = useState(0);
@@ -65,18 +68,31 @@ export function StoryViewerModal({
   const [isPaused, setIsPaused] = useState(false);
   const [replyText, setReplyText] = useState('');
   const [viewersOpen, setViewersOpen] = useState(false);
+  const [reactionCount, setReactionCount] = useState(0);
   const [floatingBursts, setFloatingBursts] = useState<{ id: number; emoji: string; left: number }[]>([]);
+  const lastTapRef = useRef<number>(0);
 
   const slides = story.slides;
-  const activeSlide = slides[index] ?? slides[0];
+  const activeSlide = slides[Math.min(index, Math.max(0, slides.length - 1))];
 
   const handleReactBurst = (emoji: string) => {
     const id = Date.now() + Math.floor(Math.random() * 1000);
     const left = 18 + Math.floor(Math.random() * 64);
+    setReactionCount((c) => c + 1);
     setFloatingBursts((prev) => [...prev.slice(-6), { id, emoji, left }]);
     window.setTimeout(() => {
       setFloatingBursts((prev) => prev.filter((item) => item.id !== id));
     }, 1100);
+  };
+
+  const handleStageTap = () => {
+    const now = Date.now();
+    if (now - lastTapRef.current < 280) {
+      handleReactBurst('❤️');
+      lastTapRef.current = 0;
+    } else {
+      lastTapRef.current = now;
+    }
   };
 
   useEffect(() => {
@@ -180,17 +196,16 @@ export function StoryViewerModal({
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
                   <p className="truncate text-[13.5px] font-semibold text-[#f8fafc]">{story.name}</p>
-                  {story.isLive && (
-                    <span className="rounded-full bg-[#ff4757] px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-[#f8fafc]">
-                      LIVE
-                    </span>
-                  )}
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-emerald-200">
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                    {story.isLive ? 'LIVE' : 'ACTIVE'}
+                  </span>
                   {story.streakDays ? (
                     <span
                       title={`${story.streakDays}-day hangout streak`}
                       className="rounded-full border border-amber-400/30 bg-amber-500/15 px-1.5 py-0.5 font-mono text-[9.5px] font-semibold tabular-nums text-[#f59e0b]"
                     >
-                      🔥 {story.streakDays}d
+                      {story.streakDays}d
                     </span>
                   ) : null}
                 </div>
@@ -198,27 +213,50 @@ export function StoryViewerModal({
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close story"
-              className="flex h-9 w-9 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-md transition-[transform,background-color] duration-150 hover:bg-black/70 active:scale-[0.96]"
-            >
-              <X className="h-4 w-4" />
-            </button>
+            <div className="flex items-center gap-1.5">
+              {story.isMe && onDeleteSlide && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onDeleteSlide(story.id, activeSlide.id);
+                    if (slides.length <= 1) onClose();
+                    else setIndex((i) => Math.max(0, Math.min(i, slides.length - 2)));
+                  }}
+                  aria-label="Delete slide"
+                  title="Delete slide"
+                  className="flex h-9 w-9 items-center justify-center rounded-full bg-black/45 text-rose-300 backdrop-blur-md transition-colors hover:bg-rose-500/30"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close story"
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-md transition-[transform,background-color] duration-150 hover:bg-black/70 active:scale-[0.96]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
           </div>
         </div>
 
-        <div className="relative z-10 flex-1">
+        <div onClick={handleStageTap} className="relative z-10 flex-1">
           <button
             type="button"
-            onClick={goPrev}
+            onClick={(e) => {
+              e.stopPropagation();
+              goPrev();
+            }}
             aria-label="Previous story"
             className="absolute inset-y-0 left-0 w-1/3 cursor-pointer"
           />
           <button
             type="button"
-            onClick={goNext}
+            onClick={(e) => {
+              e.stopPropagation();
+              goNext();
+            }}
             aria-label="Next story"
             className="absolute inset-y-0 right-0 w-1/3 cursor-pointer"
           />
@@ -300,17 +338,22 @@ export function StoryViewerModal({
             className="flex items-center justify-between gap-2"
           >
             {story.isMe ? (
-              <button
-                type="button"
-                onClick={() => {
-                  setViewersOpen(true);
-                  setIsPaused(true);
-                }}
-                className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.16] bg-[#1c202a]/85 px-3 py-1.5 text-[12px] font-medium text-[#f8fafc] backdrop-blur-md transition-colors hover:bg-[#252a36]"
-              >
-                <Eye className="h-3.5 w-3.5 text-[#f59e0b]" />
-                <span>Seen by {CALL_PEERS.length}</span>
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setViewersOpen(true);
+                    setIsPaused(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.16] bg-[#1c202a]/85 px-3 py-1.5 text-[12px] font-medium text-[#f8fafc] backdrop-blur-md transition-colors hover:bg-[#252a36]"
+                >
+                  <Eye className="h-3.5 w-3.5 text-[#f59e0b]" />
+                  <span>Seen by {CALL_PEERS.length}</span>
+                </button>
+                <span className="inline-flex items-center gap-1 rounded-full border border-white/[0.14] bg-[#1c202a]/85 px-2.5 py-1.5 text-[11.5px] font-medium tabular-nums text-rose-300 backdrop-blur-md">
+                  ❤️ {reactionCount}
+                </span>
+              </div>
             ) : (
               <div className="flex items-center gap-1.5">
                 {['🔥', '❤️', '😂', '👏'].map((emoji) => (

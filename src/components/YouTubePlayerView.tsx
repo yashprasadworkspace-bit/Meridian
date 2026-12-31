@@ -441,7 +441,7 @@ export function YouTubePlayerView({
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search YouTube videos (e.g. lofi, gaming, movies) or drop a link..."
+            placeholder="Search YouTube or paste a link..."
             aria-label="Search YouTube videos"
             className="min-w-0 flex-1 bg-transparent text-[13px] text-[#161e2f] outline-none placeholder:text-[#384358]/70 dark:text-[#F2F0EC] dark:placeholder:text-[#B6B0A4]/55"
           />

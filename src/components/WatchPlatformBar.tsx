@@ -18,7 +18,7 @@ interface OttPlatformItem {
   label: string;
   title: string;
   targetUrl: string;
-  badge: 'App Redirect';
+  badge: 'Open App';
   hoverGlowClass: string;
   renderIcon: () => React.ReactNode;
 }
@@ -151,7 +151,7 @@ const OTT_PLATFORMS: OttPlatformItem[] = [
     label: 'Netflix',
     title: 'Netflix',
     targetUrl: 'https://www.netflix.com',
-    badge: 'App Redirect',
+    badge: 'Open App',
     hoverGlowClass:
       'hover:border-[#E50914]/45 hover:shadow-[0_0_22px_-6px_rgba(229,9,20,0.45)] dark:hover:border-[#E50914]/50',
     renderIcon: () => <NetflixAppIcon />,
@@ -161,7 +161,7 @@ const OTT_PLATFORMS: OttPlatformItem[] = [
     label: 'Prime Video',
     title: 'Prime Video',
     targetUrl: 'https://www.primevideo.com',
-    badge: 'App Redirect',
+    badge: 'Open App',
     hoverGlowClass:
       'hover:border-[#00A8E1]/50 hover:shadow-[0_0_22px_-6px_rgba(0,168,225,0.45)] dark:hover:border-[#00A8E1]/55',
     renderIcon: () => <PrimeVideoAppIcon />,
@@ -171,7 +171,7 @@ const OTT_PLATFORMS: OttPlatformItem[] = [
     label: 'JioHotstar',
     title: 'JioHotstar',
     targetUrl: 'https://www.hotstar.com',
-    badge: 'App Redirect',
+    badge: 'Open App',
     hoverGlowClass:
       'hover:border-[#EC007E]/50 hover:shadow-[0_0_22px_-6px_rgba(236,0,126,0.42)] dark:hover:border-[#EC007E]/55',
     renderIcon: () => <JioHotstarAppIcon />,

@@ -483,7 +483,7 @@ export function InviteGateWelcome({
       <div
         ref={topParallaxRef}
         aria-hidden="true"
-        className="pointer-events-none absolute -right-[14%] -top-[6%] z-0 h-[44vh] w-[96vw] transition-transform duration-300 ease-out sm:-right-[8%] sm:-top-[8%] sm:h-[52vh] sm:w-[68vw] lg:-right-[4%] lg:-top-[10%] lg:h-[62vh] lg:w-[46vw]"
+        className="pointer-events-none absolute -right-[36%] -top-[16%] z-0 h-[40vh] w-[90vw] opacity-70 transition-transform duration-300 ease-out sm:-right-[8%] sm:-top-[8%] sm:h-[52vh] sm:w-[68vw] sm:opacity-100 lg:-right-[4%] lg:-top-[10%] lg:h-[62vh] lg:w-[46vw]"
       >
         <div className="mrdn-chrome-top h-full w-full">
           <ChromeLoopTop />
