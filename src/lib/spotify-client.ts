@@ -283,6 +283,7 @@ export async function completeSpotifyAuthorization(callbackUrl: string): Promise
     expiresAt:
       Date.now() + (typeof payload.expires_in === 'number' ? payload.expires_in : 3600) * 1000,
   } satisfies SpotifyTokens);
+  if (Capacitor.isNativePlatform()) { try { await Browser.close(); } catch {} }
   return true;
 }
 
