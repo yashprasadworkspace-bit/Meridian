@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   Calendar,
+  Camera,
   Clock,
   Flame,
   Headphones,
@@ -14,6 +15,10 @@ import {
   X,
 } from 'lucide-react';
 import { MonogramBadge } from '@/src/components/MonogramBadge';
+import {
+  StatusIndicator,
+  type StatusIndicatorStatus,
+} from '@/src/components/StatusIndicator';
 import {
   triggerHaptic,
   type ConversationItem,
@@ -29,15 +34,19 @@ export function ActiveNowStrip({
   conversations,
   myDisplayName,
   myInitials,
+  myStatus = 'online',
   onSelectConversation,
   onJoinLounge,
 }: {
   conversations: ConversationItem[];
   myDisplayName: string;
   myInitials: string;
+  myStatus?: StatusIndicatorStatus;
   onSelectConversation: (convId: string) => void;
   onJoinLounge: () => void;
 }) {
+  const normalizedMe = (myDisplayName || '').trim().toLowerCase();
+
   return (
     <div className="shrink-0 px-5 pb-2">
       <div className="mb-2 flex items-center justify-between">
@@ -56,33 +65,35 @@ export function ActiveNowStrip({
         </button>
       </div>
       <div className="no-scrollbar flex items-center gap-3.5 overflow-x-auto pb-1">
-        {/* Friend Public Stories tile */}
+        {/* Story camera tile */}
         <button
           type="button"
           onClick={() => {
             triggerHaptic(6);
             onJoinLounge();
           }}
+          aria-label="Open story camera"
           className="flex w-12 shrink-0 flex-col items-center gap-1 text-center transition-opacity active:opacity-75"
         >
           <span className="relative flex h-11 w-11 items-center justify-center rounded-full border border-[#B6B0A4]/50 bg-[#1B1E23] text-[#F2F0EC]">
-            <Sparkles className="h-4 w-4 text-[#B6B0A4]" />
+            <Camera className="h-4 w-4 text-[#B6B0A4]" />
           </span>
           <span className="w-12 truncate text-[10.5px] font-medium text-[#161E2F] dark:text-[#F2F0EC]">
             Stories
           </span>
         </button>
 
-        {/* Your online bubble */}
+        {/* Your presence bubble */}
         <button
           type="button"
           onClick={() => {
             triggerHaptic(8);
             onJoinLounge();
           }}
+          aria-label="Open story camera from your avatar"
           className="flex w-12 shrink-0 flex-col items-center gap-1 text-center transition-transform active:scale-[0.94]"
         >
-          <span className="relative">
+          <span className="relative inline-flex">
             <MonogramBadge
               name={myDisplayName || 'You'}
               initials={myInitials || 'YO'}
@@ -90,39 +101,60 @@ export function ActiveNowStrip({
               sizeClassName="h-11 w-11"
               textClassName="text-[12px]"
             />
-            <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-white bg-[#10B981] dark:border-[#2B343B]" />
+            <StatusIndicator
+              status={myStatus}
+              size="sm"
+              withRing
+              ringClassName="ring-2 ring-white dark:ring-[#2B343B]"
+              className="absolute -bottom-0.5 -right-0.5"
+            />
           </span>
           <span className="w-12 truncate text-[10px] font-medium text-[#161E2F] dark:text-[#F2F0EC]">
             You
           </span>
         </button>
 
-        {conversations.slice(0, 8).map((conv) => (
-          <button
-            key={conv.id}
-            type="button"
-            onClick={() => onSelectConversation(conv.id)}
-            className="flex w-12 shrink-0 flex-col items-center gap-1 text-center transition-transform active:scale-[0.94]"
-          >
-            <span className="relative">
-              <MonogramBadge
-                name={conv.name}
-                initials={conv.initials}
-                tone={conv.tone}
-                sizeClassName="h-11 w-11"
-                textClassName="text-[12px]"
-              />
-              <span
-                className={`absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-white dark:border-[#2B343B] ${
-                  conv.isOnline ? 'bg-[#10B981]' : 'bg-[#B6B0A4]'
-                }`}
-              />
-            </span>
-            <span className="w-12 truncate text-[10px] text-[#384358] dark:text-[#B6B0A4]">
-              {conv.name}
-            </span>
-          </button>
-        ))}
+        {conversations.slice(0, 8).map((conv) => {
+          const isSelf =
+            !conv.isGroup &&
+            !conv.isRoom &&
+            Boolean(normalizedMe) &&
+            conv.name.trim().toLowerCase() === normalizedMe;
+          const status: StatusIndicatorStatus = isSelf
+            ? myStatus
+            : conv.isOnline
+              ? 'online'
+              : 'offline';
+
+          return (
+            <button
+              key={conv.id}
+              type="button"
+              onClick={() => onSelectConversation(conv.id)}
+              className="flex w-12 shrink-0 flex-col items-center gap-1 text-center transition-transform active:scale-[0.94]"
+            >
+              <span className="relative inline-flex">
+                <MonogramBadge
+                  name={conv.name}
+                  initials={conv.initials}
+                  tone={conv.tone}
+                  sizeClassName="h-11 w-11"
+                  textClassName="text-[12px]"
+                />
+                <StatusIndicator
+                  status={status}
+                  size="sm"
+                  withRing
+                  ringClassName="ring-2 ring-white dark:ring-[#2B343B]"
+                  className="absolute -bottom-0.5 -right-0.5"
+                />
+              </span>
+              <span className="w-12 truncate text-[10px] text-[#384358] dark:text-[#B6B0A4]">
+                {conv.name}
+              </span>
+            </button>
+          );
+        })}
       </div>
     </div>
   );

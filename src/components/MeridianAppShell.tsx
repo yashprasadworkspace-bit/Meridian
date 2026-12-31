@@ -2918,15 +2918,15 @@ export function MeridianAppShell({
                 />
               </div>
 
-              {/* #3 Active Now Strip + Friend Public Stories Entry */}
+              {/* #3 Active Now Strip + Story Camera Entry */}
               <ActiveNowStrip
                 conversations={conversations}
                 myDisplayName={profile.displayName || profile.name}
                 myInitials={profile.initials}
+                myStatus={presenceStatus}
                 onSelectConversation={(id) => handleSelectConversation(id)}
                 onJoinLounge={() => {
-                  setDockTab('updates');
-                  showToast('Opened Friend Public Stories & Studio');
+                  setCameraTarget('story');
                 }}
               />
 
@@ -3011,7 +3011,16 @@ export function MeridianAppShell({
                                       tone={conv.tone}
                                       sizeClassName="h-12 w-12"
                                       textClassName="text-[13.5px]"
-                                      status={conv.isOnline ? 'online' : 'offline'}
+                                      status={
+                                        !conv.isGroup &&
+                                        !conv.isRoom &&
+                                        conv.name.trim().toLowerCase() ===
+                                          (profile.displayName || profile.name).trim().toLowerCase()
+                                          ? presenceStatus
+                                          : conv.isOnline
+                                            ? 'online'
+                                            : 'offline'
+                                      }
                                       onlineRingClassName={
                                         isActive
                                           ? 'ring-2 ring-white dark:ring-[#323A63]'
@@ -3163,7 +3172,16 @@ export function MeridianAppShell({
                                   tone={conv.tone}
                                   sizeClassName="h-11 w-11"
                                   textClassName="text-[12.5px]"
-                                  status={conv.isOnline ? 'online' : 'offline'}
+                                  status={
+                                    !conv.isGroup &&
+                                    !conv.isRoom &&
+                                    conv.name.trim().toLowerCase() ===
+                                      (profile.displayName || profile.name).trim().toLowerCase()
+                                      ? presenceStatus
+                                      : conv.isOnline
+                                        ? 'online'
+                                        : 'offline'
+                                  }
                                   onlineRingClassName={
                                     isActive
                                       ? 'ring-2 ring-white dark:ring-[#525E66]'
