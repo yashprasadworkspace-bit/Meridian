@@ -61,6 +61,14 @@ import {
 } from 'lucide-react';
 import { FindFriendsModal } from '@/src/components/FindFriendsModal';
 import {
+  DiscordActivityCard,
+  DiscordActivityModal,
+  FriendsStoriesAndPostsStrip,
+  persistDiscordActivity,
+  readStoredDiscordActivity,
+  type DiscordActivityState,
+} from '@/src/components/FriendsAndActivity';
+import {
   ActiveNowStrip,
   HangoutLoungeModal,
   MemoriesStreakCard,
@@ -649,6 +657,10 @@ export function MeridianAppShell({
   const [specialModalKind, setSpecialModalKind] = useState<SpecialFeatureKind | null>(null);
   const [loungeOpen, setLoungeOpen] = useState(false);
   const [scheduleOpen, setScheduleOpen] = useState(false);
+  const [discordActivity, setDiscordActivity] = useState<DiscordActivityState | null>(() =>
+    readStoredDiscordActivity()
+  );
+  const [activityModalOpen, setActivityModalOpen] = useState(false);
   const [voiceSpeed, setVoiceSpeed] = useState<1 | 1.5 | 2>(1);
   const [scheduledMsgs, setScheduledMsgs] = useState<
     { id: string; convId: string; text: string; sendAtMs: number }[]
@@ -894,6 +906,10 @@ export function MeridianAppShell({
         setScheduleOpen(false);
         return;
       }
+      if (activityModalOpen) {
+        setActivityModalOpen(false);
+        return;
+      }
       if (createModalState.open) {
         setCreateModalState((prev) => ({ ...prev, open: false }));
         return;
@@ -965,6 +981,7 @@ export function MeridianAppShell({
   }, [
     activeCall,
     activeStoryId,
+    activityModalOpen,
     activityPopoverOpen,
     avatarMenuMsgId,
     cameraTarget,
@@ -3297,6 +3314,29 @@ export function MeridianAppShell({
                   ))}
                 </div>
               </div>
+
+              {/* Discord-Style Live Rich Presence Activity Shower */}
+              <DiscordActivityCard
+                activity={discordActivity}
+                onEdit={() => setActivityModalOpen(true)}
+                onClear={() => {
+                  setDiscordActivity(null);
+                  persistDiscordActivity(null);
+                  showToast('Activity cleared');
+                }}
+              />
+
+              {/* Instagram-Style Friends' Stories & Public Posts Strip */}
+              <FriendsStoriesAndPostsStrip
+                currentUserId={currentUserId}
+                onMessageFriend={(person) => handleOpenDirectMessage({ name: person.name })}
+                onChallengeGame={() => {
+                  setGamesInitialTab('chess');
+                  setGamesOpen(true);
+                }}
+                onInviteWatch={() => setWatchOpen(true)}
+                onNotify={showToast}
+              />
 
               {/* Social Battery Widget (Updates Hub Bonus #6) */}
               <SocialBatteryCard
@@ -6876,10 +6916,26 @@ export function MeridianAppShell({
       {/* #4 Drop-In Audio / Hangout Lounge Modal */}
       {loungeOpen && (
         <HangoutLoungeModal
-          roomName={activeConversation.name || 'Meridian Lounge'}
+          roomName={
+            hasActiveConversation ? activeConversation.name : 'Meridian Lounge'
+          }
           myDisplayName={profile.displayName || profile.name}
           myInitials={profile.initials}
           onClose={() => setLoungeOpen(false)}
+        />
+      )}
+
+      {/* Discord-Style Rich Presence Activity Picker Modal */}
+      {activityModalOpen && (
+        <DiscordActivityModal
+          current={discordActivity}
+          onSave={(next) => {
+            setDiscordActivity(next);
+            persistDiscordActivity(next);
+            triggerHaptic(10);
+            showToast(`Activity live: ${next.title}`);
+          }}
+          onClose={() => setActivityModalOpen(false)}
         />
       )}
 
