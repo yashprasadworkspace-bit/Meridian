@@ -15,9 +15,9 @@ android {
         signingConfigs {
             ciDebug {
                 storeFile file(ciDebugKeystorePath)
-                storePassword System.getenv("ANDROID_DEBUG_KEYSTORE_PASSWORD")
-                keyAlias System.getenv("ANDROID_DEBUG_KEY_ALIAS")
-                keyPassword System.getenv("ANDROID_DEBUG_KEY_PASSWORD")
+                storePassword (System.getenv("ANDROID_DEBUG_KEYSTORE_PASSWORD") ?: "").replaceAll("[^\\x20-\\x7E]", "").trim()
+                keyAlias (System.getenv("ANDROID_DEBUG_KEY_ALIAS") ?: "").replaceAll("[^\\x20-\\x7E]", "").trim()
+                keyPassword (System.getenv("ANDROID_DEBUG_KEY_PASSWORD") ?: "").replaceAll("[^\\x20-\\x7E]", "").trim()
             }
         }
     }
