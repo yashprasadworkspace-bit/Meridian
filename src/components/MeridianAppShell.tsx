@@ -6976,6 +6976,11 @@ export function MeridianAppShell({
           myDisplayName={profile.displayName || profile.name}
           myHandle={profile.handle}
           onStartDm={(person) => handleOpenDirectMessage({ name: person.name })}
+          onChallengeGame={() => {
+            setGamesInitialTab('chess');
+            setGamesOpen(true);
+          }}
+          onInviteWatch={() => setWatchOpen(true)}
           onNotify={showToast}
           onClose={() => setFindFriendsOpen(false)}
         />

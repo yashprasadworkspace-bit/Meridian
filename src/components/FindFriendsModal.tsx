@@ -14,6 +14,7 @@ import {
   UserPlus,
   X,
 } from 'lucide-react';
+import { FriendProfileDrawer } from '@/src/components/FriendsAndActivity';
 import { MonogramBadge, getMonogramInitials } from '@/src/components/MonogramBadge';
 import { listDirectoryUsers, type UserProfileDocument } from '@/src/lib/firebase-data';
 import { MERIDIAN_INVITE_CODE, triggerHaptic } from '@/src/lib/meridian-chat-data';
@@ -99,6 +100,8 @@ export interface FindFriendsModalProps {
   myDisplayName: string;
   myHandle: string;
   onStartDm: (person: { name: string; handle?: string }) => void;
+  onChallengeGame?: () => void;
+  onInviteWatch?: () => void;
   onNotify: (message: string) => void;
   onClose: () => void;
 }
@@ -108,6 +111,8 @@ export function FindFriendsModal({
   myDisplayName,
   myHandle,
   onStartDm,
+  onChallengeGame,
+  onInviteWatch,
   onNotify,
   onClose,
 }: FindFriendsModalProps) {
@@ -118,6 +123,7 @@ export function FindFriendsModal({
   const [loadError, setLoadError] = useState<string | null>(null);
   const [followingIds, setFollowingIds] = useState<string[]>(() => readFollowingIds());
   const [copiedKey, setCopiedKey] = useState<'code' | 'link' | null>(null);
+  const [viewingFriend, setViewingFriend] = useState<UserProfileDocument | null>(null);
 
   const inviteLink = useMemo(() => {
     const cleanHandle = (myHandle || 'meridian').replace(/^@+/, '');
@@ -344,21 +350,30 @@ export function FindFriendsModal({
                         key={person.uid}
                         className="flex items-center gap-3 rounded-2xl border border-[#161E2F]/[0.08] bg-[#161E2F]/[0.03] p-2.5 dark:border-white/[0.08] dark:bg-[#1B1E23]/85"
                       >
-                        <MonogramBadge
-                          name={person.displayName}
-                          initials={getMonogramInitials(person.displayName)}
-                          tone="slate"
-                          sizeClassName="h-10 w-10"
-                          textClassName="text-[12px]"
-                        />
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-[13.5px] font-semibold text-[#161E2F] dark:text-[#F2F0EC]">
-                            {person.displayName}
-                          </p>
-                          <p className="truncate text-[11.5px] text-[#384358] dark:text-[#B6B0A4]">
-                            {person.handle ? `@${person.handle}` : person.status || 'On Meridian'}
-                          </p>
-                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            triggerHaptic(8);
+                            setViewingFriend(person);
+                          }}
+                          className="flex min-w-0 flex-1 items-center gap-3 text-left transition-opacity hover:opacity-90"
+                        >
+                          <MonogramBadge
+                            name={person.displayName}
+                            initials={getMonogramInitials(person.displayName)}
+                            tone="slate"
+                            sizeClassName="h-10 w-10"
+                            textClassName="text-[12px]"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-[13.5px] font-semibold text-[#161E2F] dark:text-[#F2F0EC]">
+                              {person.displayName}
+                            </p>
+                            <p className="truncate text-[11.5px] text-[#384358] dark:text-[#B6B0A4]">
+                              {person.handle ? `@${person.handle}` : person.status || 'Tap for bio & posts'}
+                            </p>
+                          </div>
+                        </button>
                         <div className="flex shrink-0 items-center gap-1.5">
                           <button
                             type="button"
@@ -468,6 +483,26 @@ export function FindFriendsModal({
           )}
         </div>
       </div>
+      {viewingFriend && (
+        <FriendProfileDrawer
+          friend={viewingFriend}
+          currentUserId={currentUserId}
+          onMessageFriend={(person) => {
+            onStartDm(person);
+            onClose();
+          }}
+          onChallengeGame={() => {
+            onChallengeGame?.();
+            onClose();
+          }}
+          onInviteWatch={() => {
+            onInviteWatch?.();
+            onClose();
+          }}
+          onNotify={onNotify}
+          onClose={() => setViewingFriend(null)}
+        />
+      )}
     </div>
   );
 }
