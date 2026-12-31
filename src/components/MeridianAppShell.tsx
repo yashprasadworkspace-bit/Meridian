@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { App as CapacitorApp } from '@capacitor/app';
+import { Capacitor } from '@capacitor/core';
 import {
   ArrowUp,
   Bell,
@@ -755,6 +757,125 @@ export function MeridianAppShell({
       window.removeEventListener('keydown', onKeyDown);
     };
   }, []);
+
+  // Handle Android hardware back button / gesture cleanly without trapping the user
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    let active = true;
+    let handle: { remove: () => Promise<void> } | undefined;
+
+    void CapacitorApp.addListener('backButton', ({ canGoBack }) => {
+      if (cameraTarget) {
+        setCameraTarget(null);
+        return;
+      }
+      if (lightboxState) {
+        setLightboxState(null);
+        return;
+      }
+      if (activeStoryId) {
+        setActiveStoryId(null);
+        return;
+      }
+      if (passcodeModalState.open) {
+        setPasscodeModalState((prev) => ({ ...prev, open: false }));
+        return;
+      }
+      if (editProfileOpen) {
+        setEditProfileOpen(false);
+        return;
+      }
+      if (createModalState.open) {
+        setCreateModalState((prev) => ({ ...prev, open: false }));
+        return;
+      }
+      if (watchOpen) {
+        setWatchOpen(false);
+        return;
+      }
+      if (gamesOpen) {
+        setGamesOpen(false);
+        return;
+      }
+      if (activeCall && !activeCall.isMinimized) {
+        setActiveCall((prev) => (prev ? { ...prev, isMinimized: true } : null));
+        return;
+      }
+      if (
+        composerPlusOpen ||
+        leftMenuOpen ||
+        rightMenuOpen ||
+        profileMenuOpen ||
+        activityPopoverOpen ||
+        statusPickerOpen ||
+        reactionPickerMsgId ||
+        openMsgMenuId ||
+        avatarMenuMsgId
+      ) {
+        setComposerPlusOpen(false);
+        setLeftMenuOpen(false);
+        setRightMenuOpen(false);
+        setProfileMenuOpen(false);
+        setActivityPopoverOpen(false);
+        setStatusPickerOpen(false);
+        setReactionPickerMsgId(null);
+        setOpenMsgMenuId(null);
+        setAvatarMenuMsgId(null);
+        return;
+      }
+      if (chatSearchOpen) {
+        setChatSearchOpen(false);
+        setChatSearchQuery('');
+        return;
+      }
+      if (mobileScreen === 'profile') {
+        setProfileDrawerOpen(false);
+        navigateMobileScreen('chat');
+        return;
+      }
+      if (mobileScreen === 'chat') {
+        navigateMobileScreen('list');
+        return;
+      }
+      if (canGoBack) {
+        window.history.back();
+      } else {
+        void CapacitorApp.minimizeApp();
+      }
+    }).then((listener) => {
+      if (active) handle = listener;
+      else void listener.remove();
+    }).catch(() => {
+      // Ignore listener errors in restricted environments
+    });
+
+    return () => {
+      active = false;
+      void handle?.remove();
+    };
+  }, [
+    activeCall,
+    activeStoryId,
+    activityPopoverOpen,
+    avatarMenuMsgId,
+    cameraTarget,
+    chatSearchOpen,
+    composerPlusOpen,
+    createModalState.open,
+    editProfileOpen,
+    gamesOpen,
+    leftMenuOpen,
+    lightboxState,
+    mobileScreen,
+    navigateMobileScreen,
+    openMsgMenuId,
+    passcodeModalState.open,
+    profileMenuOpen,
+    reactionPickerMsgId,
+    rightMenuOpen,
+    statusPickerOpen,
+    watchOpen,
+  ]);
 
   const activeConversation = useMemo(
     () => conversations.find((c) => c.id === activeConvId) ?? EMPTY_CONVERSATION,
@@ -4827,23 +4948,25 @@ export function MeridianAppShell({
               </div>
             )}
 
-            <form onSubmit={handleSendText} className="flex items-center gap-2.5">
+            <form onSubmit={handleSendText} className="flex items-center gap-2 sm:gap-2.5">
               <div
-                className={`flex h-[50px] flex-1 items-center gap-2.5 rounded-full border pl-4 pr-2 backdrop-blur-xl transition-[transform,opacity] focus-within:ring-1 ${
+                className={`flex h-[50px] min-w-0 flex-1 items-center gap-2 self-center rounded-full border pl-3.5 pr-1.5 backdrop-blur-xl transition-[transform,opacity,border-color] duration-200 focus-within:ring-1 sm:gap-2.5 sm:pl-4 sm:pr-2 ${
                   isDark
-                    ? 'bg-[#2B343B]/90 text-[#F2F0EC] shadow-2xl'
-                    : 'bg-white/85 text-[#161E2F] shadow-[0_10px_30px_rgba(22,30,47,0.10)]'
+                    ? 'bg-[#1A1F29]/92 text-[#F5F3EF] shadow-2xl'
+                    : 'bg-white/88 text-[#161E2F] shadow-[0_10px_30px_rgba(22,30,47,0.10)]'
                 } ${
                   /@meridian/i.test(draft)
                     ? `border-[#b51a2b]/50 ${accentMeta.ringClass} shadow-[0_0_20px_-8px_rgba(181,26,43,0.35)] dark:border-[#B6B0A4]/60 dark:shadow-[0_0_20px_-8px_rgba(182,176,164,0.35)]`
-                    : `${isDark ? 'border-white/[0.10]' : 'border-white/70'} focus-within:border-transparent ${accentMeta.focusRingClass}`
+                    : `${isDark ? 'border-white/[0.11]' : 'border-white/75'} focus-within:border-transparent ${accentMeta.focusRingClass}`
                 }`}
               >
-                <StatusIndicator status={presenceStatus} size="xs" label={presenceMeta.label} />
+                <span className="flex shrink-0 items-center justify-center">
+                  <StatusIndicator status={presenceStatus} size="xs" label={presenceMeta.label} />
+                </span>
 
                 {isRecordingVoice ? (
-                  <div className="flex flex-1 items-center gap-2.5">
-                    <span className="flex h-5 items-center gap-[3px]">
+                  <div className="flex min-w-0 flex-1 items-center gap-2">
+                    <span className="flex h-5 shrink-0 items-center gap-[2.5px]">
                       {[8, 15, 11, 18, 12, 16, 9, 14].map((h, i) => (
                         <span
                           key={i}
@@ -4852,17 +4975,18 @@ export function MeridianAppShell({
                         />
                       ))}
                     </span>
-                    <span className="font-mono text-[12.5px] font-semibold tabular-nums text-[#059669] dark:text-[#10B981]">
+                    <span className="shrink-0 font-mono text-[12px] font-semibold tabular-nums text-[#059669] dark:text-[#10B981]">
                       {formatSeconds(voiceRecSeconds)}
                     </span>
-                    <span className="flex-1 truncate text-[12px] text-[#384358] dark:text-[#B6B0A4]/75">
-                      Recording voice note...
+                    <span className="min-w-0 flex-1 truncate text-[12px] text-[#384358] dark:text-[#B9B5AD]">
+                      <span className="hidden sm:inline">Recording voice note...</span>
+                      <span className="sm:hidden">Rec...</span>
                     </span>
                     <button
                       type="button"
                       onClick={handleCancelVoiceRecord}
                       aria-label="Cancel voice note"
-                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#161e2f]/[0.08] bg-black/[0.04] text-[#b51a2b] hover:bg-black/[0.08] dark:border-white/[0.08] dark:bg-[#2B343B] dark:text-[#F43F5E] dark:hover:bg-[#525E66]/45"
+                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#161e2f]/[0.08] bg-black/[0.04] text-[#b51a2b] transition-transform active:scale-[0.94] hover:bg-black/[0.08] dark:border-white/[0.10] dark:bg-[#1A1F29] dark:text-[#F43F5E] dark:hover:bg-white/[0.08]"
                     >
                       <X className="h-4 w-4" />
                     </button>
@@ -4870,7 +4994,7 @@ export function MeridianAppShell({
                       type="button"
                       onClick={handleSendVoiceRecord}
                       aria-label="Send voice note"
-                      className="mrdn-light-sweep flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#161e2f] text-white shadow-sm transition-transform hover:bg-[#242f49] active:scale-[0.92] dark:bg-[#B6B0A4] dark:text-[#1B1E23] dark:hover:bg-[#c7c1b6]"
+                      className="mrdn-light-sweep flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#161e2f] text-white shadow-sm transition-transform hover:bg-[#242f49] active:scale-[0.92] dark:bg-[#C7C1B6] dark:text-[#0F1116] dark:hover:bg-white"
                     >
                       <ArrowUp className="h-4 w-4 stroke-[2.5]" />
                     </button>
@@ -4885,13 +5009,13 @@ export function MeridianAppShell({
                       placeholder={
                         hasActiveConversation
                           ? 'Message or @meridian...'
-                          : 'Create or select a conversation to message'
+                          : 'Select a chat to message'
                       }
                       aria-label="Message input"
-                      className={`min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-[#384358] dark:placeholder:text-[#B6B0A4]/60 ${
+                      className={`h-full min-w-0 flex-1 bg-transparent text-base leading-none outline-none placeholder:text-[#384358] dark:placeholder:text-[#B9B5AD]/60 ${
                         /@meridian/i.test(draft)
-                          ? 'font-medium text-[#541a2e] dark:text-[#B6B0A4]'
-                          : 'text-[#161e2f] dark:text-[#F2F0EC]'
+                          ? 'font-medium text-[#541a2e] dark:text-[#C7C1B6]'
+                          : 'text-[#161e2f] dark:text-[#F5F3EF]'
                       }`}
                     />
 
@@ -4900,7 +5024,7 @@ export function MeridianAppShell({
                         type="submit"
                         aria-label="Send message"
                         disabled={!hasActiveConversation}
-                        className="mrdn-light-sweep flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#161e2f] text-white shadow-sm transition-[transform,background-color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[#242f49] active:scale-[0.92] dark:bg-[#B6B0A4] dark:text-[#1B1E23] dark:hover:bg-[#c7c1b6]"
+                        className="mrdn-light-sweep flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#161e2f] text-white shadow-sm transition-[transform,background-color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[#242f49] active:scale-[0.92] dark:bg-[#C7C1B6] dark:text-[#0F1116] dark:hover:bg-white"
                       >
                         <ArrowUp className="h-4 w-4 stroke-[2.5]" />
                       </button>
@@ -4912,7 +5036,7 @@ export function MeridianAppShell({
                           disabled={!hasActiveConversation}
                           aria-label="Record voice note"
                           title="Voice note"
-                          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#384358] transition-colors hover:bg-[#161e2f]/[0.06] hover:text-[#059669] dark:text-[#B6B0A4] dark:hover:bg-white/[0.06] dark:hover:text-[#10B981]"
+                          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#384358] transition-[transform,color,background-color] duration-150 active:scale-[0.92] hover:bg-[#161e2f]/[0.06] hover:text-[#059669] dark:text-[#B9B5AD] dark:hover:bg-white/[0.08] dark:hover:text-[#10B981]"
                         >
                           <Mic className="h-[18px] w-[18px]" />
                         </button>
@@ -4922,7 +5046,7 @@ export function MeridianAppShell({
                           disabled={!hasActiveConversation}
                           aria-label="Open camera"
                           title="Capture merisnap"
-                          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#384358] transition-colors hover:bg-[#161e2f]/[0.06] hover:text-[#161e2f] dark:text-[#B6B0A4] dark:hover:bg-white/[0.06] dark:hover:text-[#F2F0EC]"
+                          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#384358] transition-[transform,color,background-color] duration-150 active:scale-[0.92] hover:bg-[#161e2f]/[0.06] hover:text-[#161e2f] dark:text-[#B9B5AD] dark:hover:bg-white/[0.08] dark:hover:text-[#F5F3EF]"
                         >
                           <Camera className="h-[19px] w-[19px]" />
                         </button>
@@ -4932,14 +5056,14 @@ export function MeridianAppShell({
                 )}
               </div>
 
-              <div className="relative flex h-[50px] shrink-0 items-center" onClick={(e) => e.stopPropagation()}>
+              <div className="relative flex h-[50px] w-[50px] shrink-0 items-center justify-center self-center" onClick={(e) => e.stopPropagation()}>
                 <button
                   type="button"
                   onClick={() => setComposerPlusOpen((prev) => !prev)}
                   disabled={!hasActiveConversation}
                   aria-label="More attachments"
                   aria-expanded={composerPlusOpen}
-                  className={`flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-full border border-white/90 bg-white/85 text-[#161e2f] shadow-[0_10px_30px_rgba(22,30,47,0.14)] backdrop-blur-2xl transition-[transform,background-color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-white/95 active:scale-[0.95] dark:border-[#B6B0A4]/18 dark:bg-[#1B1E23]/88 dark:text-[#F2F0EC] dark:shadow-2xl dark:hover:bg-[#525E66]/55 ${
+                  className={`flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-full border border-white/90 bg-white/88 text-[#161e2f] shadow-[0_10px_30px_rgba(22,30,47,0.14)] backdrop-blur-2xl transition-[transform,background-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-white/95 active:scale-[0.94] dark:border-white/[0.13] dark:bg-[#1A1F29]/92 dark:text-[#F5F3EF] dark:shadow-2xl dark:hover:bg-[#242B38] ${
                     composerPlusOpen ? 'rotate-45' : 'rotate-0'
                   }`}
                 >
@@ -4980,12 +5104,16 @@ export function MeridianAppShell({
                       role="menuitem"
                       onClick={() => {
                         setComposerPlusOpen(false);
+                        if (!hasActiveConversation) return;
+                        triggerHaptic(10);
                         setWatchOpen(true);
-                        void onSendMessage?.({
-                          conversationId: activeConversation.id,
-                          senderName: profile.name || 'You',
-                          text: 'Started a Watch-Together room — tap Watch-Together to join!',
-                        });
+                        appendOutgoingMessage(
+                          activeConversation.id,
+                          {
+                            text: 'Started a Watch-Together room - tap Watch-Together to join!',
+                          },
+                          'Started a Watch-Together room'
+                        );
                       }}
                       className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-[13px] text-[#161e2f] transition-colors hover:bg-[#161e2f]/[0.06] dark:text-[#F2F0EC] dark:hover:bg-[#525E66]/35"
                     >
@@ -4997,12 +5125,16 @@ export function MeridianAppShell({
                       role="menuitem"
                       onClick={() => {
                         setComposerPlusOpen(false);
+                        if (!hasActiveConversation) return;
+                        triggerHaptic(10);
                         setGamesOpen(true);
-                        void onSendMessage?.({
-                          conversationId: activeConversation.id,
-                          senderName: profile.name || 'You',
-                          text: 'Invited you to Play Game — tap Play Game to join!',
-                        });
+                        appendOutgoingMessage(
+                          activeConversation.id,
+                          {
+                            text: 'Invited you to Play Game - tap Play Game to join!',
+                          },
+                          'Invited you to Play Game'
+                        );
                       }}
                       className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-[13px] text-[#161e2f] transition-colors hover:bg-[#161e2f]/[0.06] dark:text-[#F2F0EC] dark:hover:bg-[#525E66]/35"
                     >

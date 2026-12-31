@@ -165,7 +165,7 @@ export function RoomSpacesPanel({
             </button>
           </div>
 
-          <div className="space-y-1.5 pb-16">
+          <div className="space-y-1.5 pb-2">
             {watchQueue.length === 0 ? (
               <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-[#161e2f]/12 bg-white/40 px-3 py-4 text-center dark:border-white/[0.08] dark:bg-[#1B1E23]/45">
                 <p className="text-[11.5px] leading-snug text-[#384358] dark:text-[#B6B0A4]">
