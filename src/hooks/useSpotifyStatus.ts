@@ -44,6 +44,15 @@ function extractText(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+function sanitizeMs(value: unknown): number | undefined {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) return undefined;
+  return Math.floor(value);
+}
+
 export function normalizeSpotifyMePayload(payload: unknown): SpotifyStatusData {
   if (!payload || typeof payload !== 'object') {
     return DEFAULT_SPOTIFY_STATUS;
@@ -89,29 +98,25 @@ export function normalizeSpotifyMePayload(payload: unknown): SpotifyStatusData {
       extractText(t.trackUrl ?? t.externalUrl ?? t.url ?? externalUrls.spotify) || undefined;
 
     if (title && artist) {
-      const rawProgress =
-        typeof raw.progress_ms === 'number'
-          ? raw.progress_ms
-          : typeof raw.progressMs === 'number'
-            ? raw.progressMs
-            : typeof t.progress_ms === 'number'
-              ? t.progress_ms
-              : undefined;
       const rawDuration =
-        typeof t.duration_ms === 'number'
-          ? t.duration_ms
-          : typeof t.durationMs === 'number'
-            ? t.durationMs
-            : typeof raw.duration_ms === 'number'
-              ? raw.duration_ms
-              : undefined;
+        sanitizeMs(t.duration_ms) ?? sanitizeMs(t.durationMs) ?? sanitizeMs(raw.duration_ms);
+      const validDuration =
+        typeof rawDuration === 'number' && rawDuration > 0 ? rawDuration : undefined;
+      const rawProgress =
+        sanitizeMs(raw.progress_ms) ?? sanitizeMs(raw.progressMs) ?? sanitizeMs(t.progress_ms);
+      const clampedProgress =
+        typeof rawProgress === 'number'
+          ? validDuration
+            ? Math.min(rawProgress, validDuration)
+            : rawProgress
+          : undefined;
       track = {
         title,
         artist,
         albumArt,
         trackUrl,
-        progressMs: rawProgress,
-        durationMs: rawDuration,
+        progressMs: clampedProgress,
+        durationMs: validDuration,
       };
     }
   }
@@ -133,12 +138,15 @@ export function normalizeSpotifyMePayload(payload: unknown): SpotifyStatusData {
   };
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null;
-}
-
 function getErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+interface ProgressAnchor {
+  trackKey: string;
+  baseProgressMs: number;
+  durationMs: number;
+  capturedAtMs: number;
 }
 
 export function useSpotifyStatus(pollIntervalMs = 15_000): UseSpotifyStatusResult {
@@ -149,6 +157,7 @@ export function useSpotifyStatus(pollIntervalMs = 15_000): UseSpotifyStatusResul
   const callbackInProgressRef = useRef(false);
   const processedCallbackUrlRef = useRef<string | null>(null);
   const requestInProgressRef = useRef(false);
+  const progressAnchorRef = useRef<ProgressAnchor | null>(null);
 
   const fetchStatus = useCallback(async () => {
     if (requestInProgressRef.current) return;
@@ -161,13 +170,36 @@ export function useSpotifyStatus(pollIntervalMs = 15_000): UseSpotifyStatusResul
         : result.payload === null
           ? { ...DEFAULT_SPOTIFY_STATUS, connected: true }
           : normalizeSpotifyMePayload({ ...result.payload, connected: true });
+
+      if (
+        nextData.isPlaying &&
+        nextData.track &&
+        typeof nextData.track.durationMs === 'number' &&
+        nextData.track.durationMs > 0
+      ) {
+        progressAnchorRef.current = {
+          trackKey: `${nextData.track.title}::${nextData.track.artist}`,
+          baseProgressMs: Math.max(0, nextData.track.progressMs ?? 0),
+          durationMs: nextData.track.durationMs,
+          capturedAtMs: Date.now(),
+        };
+      } else {
+        progressAnchorRef.current = null;
+      }
+
       setData((current) =>
         JSON.stringify(current) === JSON.stringify(nextData) ? current : nextData
       );
       setError(null);
     } catch (err) {
       if (!mountedRef.current) return;
-      setError(getErrorMessage(err));
+      const message = getErrorMessage(err);
+      setError(message);
+      // Clear stale "Now Playing" state if token expired or was revoked
+      if (/invalid_grant|401|unauthorized|expired/i.test(message)) {
+        progressAnchorRef.current = null;
+        setData(DEFAULT_SPOTIFY_STATUS);
+      }
     } finally {
       requestInProgressRef.current = false;
       if (mountedRef.current) {
@@ -189,6 +221,7 @@ export function useSpotifyStatus(pollIntervalMs = 15_000): UseSpotifyStatusResul
 
   const disconnect = useCallback(async () => {
     try {
+      progressAnchorRef.current = null;
       await disconnectSpotify();
       if (mountedRef.current) {
         setData(DEFAULT_SPOTIFY_STATUS);
@@ -199,33 +232,41 @@ export function useSpotifyStatus(pollIntervalMs = 15_000): UseSpotifyStatusResul
     }
   }, []);
 
-  const handleAuthorizationCallback = useCallback(async (url: string) => {
-    const callback = new URL(url);
-    if (!callback.searchParams.has('code') && !callback.searchParams.has('error')) return;
-    if (callbackInProgressRef.current || processedCallbackUrlRef.current === url) return;
-
-    callbackInProgressRef.current = true;
-    processedCallbackUrlRef.current = url;
-    try {
-      await completeSpotifyAuthorization(url);
-      if (!Capacitor.isNativePlatform()) {
-        callback.searchParams.delete('code');
-        callback.searchParams.delete('state');
-        callback.searchParams.delete('error');
-        callback.searchParams.delete('error_description');
-        window.history.replaceState(
-          {},
-          document.title,
-          `${callback.pathname}${callback.search}${callback.hash}`
-        );
+  const handleAuthorizationCallback = useCallback(
+    async (url: string) => {
+      let callback: URL;
+      try {
+        callback = new URL(url);
+      } catch {
+        return;
       }
-      await fetchStatus();
-    } catch (err) {
-      if (mountedRef.current) setError(getErrorMessage(err));
-    } finally {
-      callbackInProgressRef.current = false;
-    }
-  }, [fetchStatus]);
+      if (!callback.searchParams.has('code') && !callback.searchParams.has('error')) return;
+      if (callbackInProgressRef.current || processedCallbackUrlRef.current === url) return;
+
+      callbackInProgressRef.current = true;
+      processedCallbackUrlRef.current = url;
+      try {
+        await completeSpotifyAuthorization(url);
+        if (!Capacitor.isNativePlatform()) {
+          callback.searchParams.delete('code');
+          callback.searchParams.delete('state');
+          callback.searchParams.delete('error');
+          callback.searchParams.delete('error_description');
+          window.history.replaceState(
+            {},
+            document.title,
+            `${callback.pathname}${callback.search}${callback.hash}`
+          );
+        }
+        await fetchStatus();
+      } catch (err) {
+        if (mountedRef.current) setError(getErrorMessage(err));
+      } finally {
+        callbackInProgressRef.current = false;
+      }
+    },
+    [fetchStatus]
+  );
 
   useEffect(() => {
     mountedRef.current = true;
@@ -259,31 +300,37 @@ export function useSpotifyStatus(pollIntervalMs = 15_000): UseSpotifyStatusResul
 
     void CapacitorApp.addListener('appUrlOpen', ({ url }) => {
       void handleAuthorizationCallback(url);
-    }).then((listener) => {
-      if (active) {
-        urlListener = listener;
-      } else {
-        void listener.remove();
-      }
-    }).catch((err: unknown) => {
-      if (active) setError(getErrorMessage(err));
-    });
+    })
+      .then((listener) => {
+        if (active) {
+          urlListener = listener;
+        } else {
+          void listener.remove();
+        }
+      })
+      .catch((err: unknown) => {
+        if (active) setError(getErrorMessage(err));
+      });
     void CapacitorApp.addListener('appStateChange', ({ isActive }) => {
       if (isActive) void fetchStatus();
-    }).then((listener) => {
-      if (active) {
-        stateListener = listener;
-      } else {
-        void listener.remove();
-      }
-    }).catch((err: unknown) => {
-      if (active) setError(getErrorMessage(err));
-    });
-    void CapacitorApp.getLaunchUrl().then((launch) => {
-      if (active && launch?.url) void handleAuthorizationCallback(launch.url);
-    }).catch((err: unknown) => {
-      if (active) setError(getErrorMessage(err));
-    });
+    })
+      .then((listener) => {
+        if (active) {
+          stateListener = listener;
+        } else {
+          void listener.remove();
+        }
+      })
+      .catch((err: unknown) => {
+        if (active) setError(getErrorMessage(err));
+      });
+    void CapacitorApp.getLaunchUrl()
+      .then((launch) => {
+        if (active && launch?.url) void handleAuthorizationCallback(launch.url);
+      })
+      .catch((err: unknown) => {
+        if (active) setError(getErrorMessage(err));
+      });
 
     return () => {
       active = false;
@@ -292,25 +339,44 @@ export function useSpotifyStatus(pollIntervalMs = 15_000): UseSpotifyStatusResul
     };
   }, [fetchStatus, handleAuthorizationCallback]);
 
+  // Drift-free 1-second progress ticker anchored to server poll timestamp
+  const activeTrackKey =
+    data.isPlaying && data.track ? `${data.track.title}::${data.track.artist}` : '';
+  const activeDurationMs =
+    data.isPlaying && data.track && typeof data.track.durationMs === 'number' && data.track.durationMs > 0
+      ? data.track.durationMs
+      : 0;
+
   useEffect(() => {
-    if (!data.isPlaying || !data.track || typeof data.track.durationMs !== 'number') return;
+    if (!activeTrackKey || activeDurationMs <= 0) return;
+
     const id = window.setInterval(() => {
+      const anchor = progressAnchorRef.current;
+      if (!anchor || anchor.trackKey !== activeTrackKey) return;
+      const elapsed = Math.max(0, Date.now() - anchor.capturedAtMs);
+      const nextProgress = Math.min(anchor.baseProgressMs + elapsed, anchor.durationMs);
       setData((current) => {
-        if (!current.isPlaying || !current.track || typeof current.track.durationMs !== 'number') {
+        if (
+          !current.isPlaying ||
+          !current.track ||
+          typeof current.track.durationMs !== 'number' ||
+          current.track.durationMs <= 0
+        ) {
           return current;
         }
-        const nextProgress = Math.min(
-          (current.track.progressMs ?? 0) + 1000,
-          current.track.durationMs
-        );
+        const curProgress = current.track.progressMs ?? 0;
+        if (Math.floor(curProgress / 1000) === Math.floor(nextProgress / 1000)) {
+          return current;
+        }
         return {
           ...current,
           track: { ...current.track, progressMs: nextProgress },
         };
       });
     }, 1000);
+
     return () => window.clearInterval(id);
-  }, [data.isPlaying, data.track?.title, data.track?.durationMs]);
+  }, [activeTrackKey, activeDurationMs]);
 
   return {
     data,
