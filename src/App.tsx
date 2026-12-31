@@ -612,15 +612,19 @@ export default function App({
         }
         try {
           if (typeof window === 'undefined' || !navigator.onLine) return null;
-          const username = encodeURIComponent(
-            onboardingProfile?.userName || firebaseUser?.displayName || 'member'
-          );
-          const room = encodeURIComponent(params.conversationId);
-          const response = await fetch(`/api/call-token?room=${room}&username=${username}`);
+          const participantName =
+            onboardingProfile?.userName || firebaseUser?.displayName || 'member';
+          const roomName = params.conversationId;
+          const response = await fetch('https://meridian-w5mg.onrender.com/call-token', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ roomName, participantName }),
+          });
           if (!response.ok) return null;
-          const data = (await response.json()) as { token?: unknown; url?: unknown };
-          if (typeof data.token === 'string' && typeof data.url === 'string') {
-            return { token: data.token, url: data.url };
+          const data = (await response.json()) as { token?: unknown; wsUrl?: unknown; url?: unknown };
+          const serverUrl = typeof data.wsUrl === 'string' ? data.wsUrl : data.url;
+          if (typeof data.token === 'string' && typeof serverUrl === 'string') {
+            return { token: data.token, url: serverUrl };
           }
           return null;
         } catch {
