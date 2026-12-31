@@ -231,7 +231,7 @@ export function subscribeToConversations(
 
   return onSnapshot(
     userConversations,
-    (snapshot) => {
+    async (snapshot) => {
       const conversations = [...snapshot.docs]
         .sort((a, b) => {
           const aTime = timestampToIso(a.data({ serverTimestamps: 'estimate' }).updatedAt);
@@ -239,7 +239,37 @@ export function subscribeToConversations(
           return Date.parse(bTime) - Date.parse(aTime);
         })
         .map((item) => conversationFromSnapshot(item, uid));
-      onData(conversations);
+
+      // Hydrate live displayName & nowPlaying for 1-on-1 DMs
+      const hydrated = await Promise.all(
+        conversations.map(async (conv, idx) => {
+          const raw = snapshot.docs[idx]?.data() as ConversationDocument | undefined;
+          if (!raw || raw.type !== 'dm' || !Array.isArray(raw.members)) return conv;
+          const otherUid = raw.members.find((m) => m !== uid);
+          if (!otherUid) return conv;
+          try {
+            const userSnap = await getDoc(doc(db, 'users', otherUid));
+            if (!userSnap.exists()) return conv;
+            const userData = userSnap.data() as {
+              displayName?: string;
+              nowPlaying?: { title: string; artist: string; isPlaying: boolean; updatedAt: number } | null;
+            };
+            const liveName = typeof userData.displayName === 'string' && userData.displayName.trim()
+              ? userData.displayName.trim()
+              : conv.name;
+            return {
+              ...conv,
+              name: liveName,
+              initials: getMonogramInitials(liveName),
+              ...(userData.nowPlaying ? { nowPlaying: userData.nowPlaying } : {}),
+            };
+          } catch {
+            return conv;
+          }
+        })
+      );
+
+      onData(hydrated);
     },
     onError
   );
