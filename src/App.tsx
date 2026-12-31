@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   createUserWithEmailAndPassword,
   onAuthStateChanged,
@@ -49,6 +49,7 @@ import {
   readStoredSpotifyState,
   type SpotifyConnectionState,
 } from './lib/spotify';
+import { useSpotifyStatus } from './hooks/useSpotifyStatus';
 
 type Stage = 'welcome' | 'splash' | 'workspace';
 
@@ -92,8 +93,22 @@ export default function App({
   const [themePreference, setThemePreference] = useState<ThemePreference>(() =>
     readStoredThemePreference()
   );
-  const [spotifyConnection, setSpotifyConnection] = useState<SpotifyConnectionState>(() =>
+  const [storedSpotifyConnection, setSpotifyConnection] = useState<SpotifyConnectionState>(() =>
     readStoredSpotifyState()
+  );
+  const spotifyStatus = useSpotifyStatus();
+  const spotifyConnection = useMemo<SpotifyConnectionState>(
+    () => ({
+      isConnected: spotifyStatus.data.connected,
+      displayName: spotifyStatus.data.connected
+        ? spotifyStatus.data.displayName || 'Spotify'
+        : null,
+      shareListeningStatus: storedSpotifyConnection.shareListeningStatus,
+      currentTrack: spotifyStatus.data.track
+        ? { ...spotifyStatus.data.track, isPlaying: spotifyStatus.data.isPlaying }
+        : null,
+    }),
+    [spotifyStatus.data, storedSpotifyConnection.shareListeningStatus]
   );
   const timerRef = useRef<number | null>(null);
 
@@ -255,7 +270,12 @@ export default function App({
       await signInWithGoogle();
       return { valid: true };
     } catch (error) {
-      return { valid: false, error: getFirebaseAuthErrorMessage(error) };
+      const err = typeof error === 'object' && error !== null ? error : { message: String(error) };
+      const code = 'code' in err ? err.code : undefined;
+      const errorMessage = 'message' in err ? err.message : undefined;
+      const message = `${code || 'no-code'}: ${errorMessage || JSON.stringify(err)}`;
+      window.alert(`Google sign-in failed.\n${message}`);
+      return { valid: false, error: message };
     }
   }, []);
 
@@ -352,9 +372,10 @@ export default function App({
   }, []);
 
   const handleDisconnectSpotify = useCallback(() => {
+    void spotifyStatus.disconnect();
     setSpotifyConnection(DISCONNECTED_SPOTIFY_STATE);
     persistSpotifyState(DISCONNECTED_SPOTIFY_STATE);
-  }, []);
+  }, [spotifyStatus.disconnect]);
 
   const handleToggleSpotifyShare = useCallback((share: boolean) => {
     setSpotifyConnection((prev) => {
@@ -363,6 +384,14 @@ export default function App({
       return next;
     });
   }, []);
+
+  const handleConnectSpotify = useCallback(async () => {
+    if (onConnectSpotify) {
+      await onConnectSpotify();
+    } else {
+      await spotifyStatus.connect();
+    }
+  }, [onConnectSpotify, spotifyStatus.connect]);
 
   const handleSignOut = useCallback(async () => {
     try {
@@ -376,7 +405,7 @@ export default function App({
 
   return (
     <div
-      className={`relative h-[100dvh] w-full max-w-[100vw] overflow-hidden overscroll-none ${
+      className={`relative h-[100dvh] w-full overflow-hidden overscroll-none ${
         isDark
           ? 'bg-[#1B1E23] text-[#F2F0EC]'
           : 'bg-gradient-to-br from-[#FFA586]/45 via-[#F3E7E2] to-[#E8D7CE] text-[#161E2F]'
@@ -396,7 +425,7 @@ export default function App({
           themePreference={themePreference}
           onChangeTheme={setThemePreference}
           spotifyConnection={spotifyConnection}
-          onConnectSpotify={onConnectSpotify}
+          onConnectSpotify={handleConnectSpotify}
           onDisconnectSpotify={handleDisconnectSpotify}
           onToggleSpotifyShare={handleToggleSpotifyShare}
         />
@@ -447,7 +476,8 @@ export default function App({
             onStartCall={onStartCall}
             onRequestCallToken={onRequestCallToken}
             spotifyConnection={spotifyConnection}
-            onConnectSpotify={onConnectSpotify}
+            spotifyStatus={spotifyStatus}
+            onConnectSpotify={handleConnectSpotify}
             onDisconnectSpotify={handleDisconnectSpotify}
             onToggleSpotifyShare={handleToggleSpotifyShare}
           />

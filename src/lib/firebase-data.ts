@@ -504,7 +504,12 @@ export async function ensureUserProfile(user: User): Promise<void> {
 }
 
 export function getFirebaseAuthErrorMessage(error: unknown): string {
-  if (!(error instanceof FirebaseError)) return 'Could not complete the request. Please try again.';
+  const err = typeof error === 'object' && error !== null ? error : { message: String(error) };
+  const code = 'code' in err ? err.code : undefined;
+  const message = 'message' in err ? err.message : undefined;
+  const detailedMessage = `${code || 'no-code'}: ${message || JSON.stringify(err)}`;
+
+  if (!(error instanceof FirebaseError)) return detailedMessage;
 
   switch (error.code) {
     case 'auth/email-already-in-use':
@@ -521,6 +526,6 @@ export function getFirebaseAuthErrorMessage(error: unknown): string {
     case 'auth/network-request-failed':
       return 'Network error. Check your connection and try again.';
     default:
-      return error.message || 'Could not complete the request. Please try again.';
+      return detailedMessage;
   }
 }

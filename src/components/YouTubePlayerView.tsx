@@ -702,7 +702,7 @@ export function YouTubePlayerView({
                       playVideoNow(video);
                     }
                   }}
-                  className={`group flex cursor-pointer flex-col overflow-hidden rounded-2xl border text-left transition-all duration-150 ${
+                  className={`group flex cursor-pointer flex-col overflow-hidden rounded-2xl border text-left transition-[transform,opacity] duration-150 ${
                     isSelected
                       ? 'border-[#541a2e]/50 bg-white shadow-md dark:border-[#B6B0A4]/55 dark:bg-[#1B1E23]'
                       : 'border-[#161e2f]/[0.08] bg-white/75 hover:border-[#161e2f]/20 hover:bg-white dark:border-white/[0.08] dark:bg-[#1B1E23]/75 dark:hover:border-white/20 dark:hover:bg-[#1B1E23]'

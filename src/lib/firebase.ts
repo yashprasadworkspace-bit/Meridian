@@ -5,8 +5,10 @@ import {
   getAuth,
   getRedirectResult,
   GoogleAuthProvider,
+  indexedDBLocalPersistence,
+  initializeAuth,
   signInWithCredential,
-  signInWithPopup,
+  signInWithRedirect,
 } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 
@@ -29,16 +31,31 @@ if (missingConfig.length > 0) {
 
 const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
 
-export const auth = getAuth(app);
+export const auth = Capacitor.isNativePlatform()
+  ? initializeAuth(app, { persistence: indexedDBLocalPersistence })
+  : getAuth(app);
 export const db = getFirestore(app);
 
 // Complete any pending Google redirect sign-in when the app reloads
-getRedirectResult(auth).catch((error) => {
-  console.error('Google redirect sign-in error:', error);
-});
+if (!Capacitor.isNativePlatform()) {
+  getRedirectResult(auth).catch((error) => {
+    console.error('Google redirect sign-in error:', error);
+  });
+}
 
 export function signInWithGoogle() {
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
+
+  if (Capacitor.isNativePlatform()) {
+    return FirebaseAuthentication.signInWithGoogle().then(({ credential }) => {
+      const idToken = credential?.idToken;
+      if (!idToken) {
+        throw new Error('Google sign-in did not return an ID token.');
+      }
+      return signInWithCredential(auth, GoogleAuthProvider.credential(idToken));
+    });
+  }
+
   return signInWithRedirect(auth, provider);
 }

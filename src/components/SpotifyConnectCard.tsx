@@ -54,14 +54,14 @@ export function SpotifyConnectCard({
     if (isConnecting) return;
     setOauthNotice(null);
     if (!onConnect) {
-      setOauthNotice(
-        'Spotify OAuth is ready to connect once backend client credentials are configured.'
-      );
+      setOauthNotice('Spotify sign-in is not configured. Check the Spotify Client ID and Redirect URI.');
       return;
     }
     try {
       setIsConnecting(true);
       await onConnect();
+    } catch (error) {
+      setOauthNotice(error instanceof Error ? error.message : String(error));
     } finally {
       setIsConnecting(false);
     }

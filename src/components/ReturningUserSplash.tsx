@@ -32,7 +32,7 @@ export function ReturningUserSplash({ onFinish }: ReturningUserSplashProps) {
       role="status"
       aria-live="polite"
       aria-label="Loading Meridian"
-      className={`fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#141517] transition-all duration-500 ease-in-out select-none ${
+      className={`fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#141517] transition-[transform,opacity] duration-500 ease-in-out select-none ${
         isExiting ? 'opacity-0 scale-105 pointer-events-none' : 'opacity-100 scale-100'
       }`}
     >

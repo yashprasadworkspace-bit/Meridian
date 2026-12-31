@@ -231,7 +231,7 @@ export function ChessBoard({ onGameEnd, onShareResult }: ChessBoardProps) {
                   aria-label={`${String.fromCharCode(97 + col)}${8 - row}${
                     piece ? ` ${piece.color === 'w' ? 'white' : 'black'} ${piece.type}` : ''
                   }`}
-                  className={`relative flex items-center justify-center select-none transition-[filter,box-shadow] duration-100 focus:outline-none ${sqBase} ${
+                  className={`relative flex items-center justify-center select-none transition-[transform,opacity] duration-100 focus:outline-none ${sqBase} ${
                     isSelected
                       ? 'ring-2 ring-inset ring-[#059669] dark:ring-[#10B981]'
                       : isCheckSq

@@ -25,7 +25,7 @@ function PinDots({ length, shakeKey, hasError }: PinDotsProps) {
         return (
           <span
             key={idx}
-            className={`h-3.5 w-3.5 rounded-full border transition-all duration-150 ${
+            className={`h-3.5 w-3.5 rounded-full border transition-[transform,opacity] duration-150 ${
               hasError
                 ? filled
                   ? 'scale-110 border-[#F23F43] bg-[#F23F43] shadow-[0_0_12px_rgba(242,63,67,0.45)]'

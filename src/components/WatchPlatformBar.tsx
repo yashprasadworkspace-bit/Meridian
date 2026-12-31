@@ -198,7 +198,7 @@ export function WatchPlatformBar({
           type="button"
           onClick={onSelectYouTube}
           aria-pressed={youtubeSelected}
-          className={`group flex min-w-0 items-center gap-2.5 rounded-2xl border px-3 py-2.5 text-left transition-all duration-150 active:scale-95 ${
+          className={`group flex min-w-0 items-center gap-2.5 rounded-2xl border px-3 py-2.5 text-left transition-[transform,opacity] duration-150 active:scale-95 ${
             youtubeSelected
               ? 'border-[#FF0000]/45 bg-white text-[#161E2F] shadow-[0_0_20px_-6px_rgba(255,0,0,0.35)] dark:border-[#FF0000]/50 dark:bg-[#2B343B]/90 dark:text-[#F2F0EC] dark:shadow-[0_0_22px_-6px_rgba(255,0,0,0.45)]'
               : 'border-[#161E2F]/10 bg-white/85 text-[#161E2F] hover:border-[#FF0000]/35 hover:shadow-[0_0_18px_-6px_rgba(255,0,0,0.3)] dark:border-white/10 dark:bg-[#2B343B]/90 dark:text-[#F2F0EC] dark:hover:border-[#FF0000]/45'
@@ -227,7 +227,7 @@ export function WatchPlatformBar({
               type="button"
               aria-pressed={isSelected}
               onClick={() => onLaunchOtt(item.id, item.targetUrl, item.title)}
-              className={`group flex min-w-0 items-center gap-2.5 rounded-2xl border px-3 py-2.5 text-left transition-all duration-150 active:scale-95 ${
+              className={`group flex min-w-0 items-center gap-2.5 rounded-2xl border px-3 py-2.5 text-left transition-[transform,opacity] duration-150 active:scale-95 ${
                 isSelected
                   ? 'border-[#161E2F]/35 bg-white text-[#161E2F] shadow-md dark:border-[#B6B0A4]/50 dark:bg-[#2B343B]/95 dark:text-[#F2F0EC]'
                   : 'border-[#161E2F]/10 bg-white/85 text-[#161E2F] dark:border-white/10 dark:bg-[#2B343B]/90 dark:text-[#F2F0EC]'

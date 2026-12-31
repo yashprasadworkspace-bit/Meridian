@@ -76,7 +76,7 @@ function CallAvatar({
         role="img"
         aria-label={name}
         style={{ fontFamily: 'var(--font-display)' }}
-        className={`relative z-10 inline-flex shrink-0 select-none items-center justify-center rounded-full border font-semibold tracking-wider transition-shadow duration-200 ${
+        className={`relative z-10 inline-flex shrink-0 select-none items-center justify-center rounded-full border font-semibold tracking-wider ${
           isSpeaking
             ? 'ring-2 ring-[#10B981] shadow-[0_0_24px_rgba(16,185,129,0.45)]'
             : 'shadow-md dark:shadow-lg'

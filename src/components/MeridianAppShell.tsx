@@ -76,7 +76,7 @@ import {
 import { RoomSpacesPanel, type RoomSpaceTab } from '@/src/components/RoomSpacesPanel';
 import { SpotifyStatusBadge, SpotifyVectorMark } from '@/src/components/SpotifyStatusBadge';
 import { StatusIndicator } from '@/src/components/StatusIndicator';
-import { useSpotifyStatus } from '@/src/hooks/useSpotifyStatus';
+import type { UseSpotifyStatusResult } from '@/src/hooks/useSpotifyStatus';
 import {
   hasStoredPasscode,
   persistLockedChatIds,
@@ -239,6 +239,7 @@ export interface MeridianAppShellProps {
   ) => Promise<string> | string;
   /** Optional authenticated Spotify connection state (defaults strictly to disconnected). */
   spotifyConnection?: SpotifyConnectionState | null;
+  spotifyStatus: UseSpotifyStatusResult;
   /** Optional Spotify OAuth connect handler. */
   onConnectSpotify?: () => void | Promise<void>;
   /** Optional Spotify disconnect handler. */
@@ -326,6 +327,7 @@ export function MeridianAppShell({
   onRequestCallToken,
   onAskMeridian,
   spotifyConnection: controlledSpotifyConnection,
+  spotifyStatus,
   onConnectSpotify,
   onDisconnectSpotify,
   onToggleSpotifyShare,
@@ -398,8 +400,10 @@ export function MeridianAppShell({
   const {
     data: liveSpotify,
     loading: liveSpotifyLoading,
+    error: liveSpotifyError,
+    connect: connectLiveSpotify,
     disconnect: disconnectLiveSpotify,
-  } = useSpotifyStatus(5000);
+  } = spotifyStatus;
   const [spotifyAlbumArtFailed, setSpotifyAlbumArtFailed] = useState(false);
 
   useEffect(() => {
@@ -435,11 +439,11 @@ export function MeridianAppShell({
   }, [liveSpotify, baseSpotifyConnection]);
 
   const handleDisconnectSpotify = useCallback(() => {
-    void disconnectLiveSpotify();
     if (onDisconnectSpotify) {
       void onDisconnectSpotify();
       return;
     }
+    void disconnectLiveSpotify();
     setInternalSpotifyConnection(DISCONNECTED_SPOTIFY_STATE);
     persistSpotifyState(DISCONNECTED_SPOTIFY_STATE);
   }, [disconnectLiveSpotify, onDisconnectSpotify]);
@@ -619,6 +623,18 @@ export function MeridianAppShell({
     },
     []
   );
+
+  const handleConnectSpotify = useCallback(async () => {
+    try {
+      if (onConnectSpotify) {
+        await onConnectSpotify();
+      } else {
+        await connectLiveSpotify();
+      }
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : String(error));
+    }
+  }, [connectLiveSpotify, onConnectSpotify, showToast]);
 
   useEffect(() => {
     if (!currentUserId) {
@@ -1833,22 +1849,22 @@ export function MeridianAppShell({
         <>
           <div
             aria-hidden="true"
-            className="mrdn-orb-a pointer-events-none fixed -left-[12%] -top-[18%] z-0 h-[560px] w-[560px] rounded-full bg-[#525E66]/20 blur-[120px]"
+            className="mrdn-orb-a pointer-events-none fixed -left-[12%] -top-[18%] z-0 hidden h-[560px] w-[560px] rounded-full bg-[#525E66]/20 blur-[120px] lg:block"
           />
           <div
             aria-hidden="true"
-            className="mrdn-orb-b pointer-events-none fixed -bottom-[18%] -right-[10%] z-0 h-[540px] w-[540px] rounded-full bg-[#B6B0A4]/10 blur-[120px]"
+            className="mrdn-orb-b pointer-events-none fixed -bottom-[18%] -right-[10%] z-0 hidden h-[540px] w-[540px] rounded-full bg-[#B6B0A4]/10 blur-[120px] lg:block"
           />
         </>
       ) : (
         <>
           <div
             aria-hidden="true"
-            className="mrdn-orb-a pointer-events-none fixed -left-[10%] -top-[16%] z-0 h-[520px] w-[520px] rounded-full bg-[#FFA586]/35 blur-[110px]"
+            className="mrdn-orb-a pointer-events-none fixed -left-[10%] -top-[16%] z-0 hidden h-[520px] w-[520px] rounded-full bg-[#FFA586]/35 blur-[110px] lg:block"
           />
           <div
             aria-hidden="true"
-            className="mrdn-orb-c pointer-events-none fixed left-[22%] top-[28%] z-0 h-[440px] w-[560px] rounded-full bg-white/60 blur-[110px]"
+            className="mrdn-orb-c pointer-events-none fixed left-[22%] top-[28%] z-0 hidden h-[440px] w-[560px] rounded-full bg-white/60 blur-[110px] lg:block"
           />
         </>
       )}
@@ -1874,15 +1890,15 @@ export function MeridianAppShell({
       />
 
       {/* Floating 3-Panel Responsive Shell */}
-      <div className="relative z-10 mx-auto flex h-full w-full max-w-[1440px] gap-4 p-2 sm:p-4">
+      <div className="relative z-10 flex h-full w-full gap-0 p-0 lg:mx-auto lg:max-w-[1440px] lg:gap-4 lg:p-4">
         {/* ================================================================= */}
         {/* SCREEN 1 — CHATS & STORIES (LEFT PANEL)                           */}
         {/* ================================================================= */}
         <aside
-          className={`mrdn-pane-left relative h-full min-h-0 w-full flex-col overflow-hidden rounded-[32px] border backdrop-blur-2xl lg:w-[356px] lg:shrink-0 xl:w-[372px] ${
+          className={`mrdn-pane-left relative h-full min-h-0 w-full flex-col overflow-hidden rounded-none border-0 shadow-none backdrop-blur-none lg:w-[356px] lg:shrink-0 lg:rounded-[32px] lg:border lg:backdrop-blur-2xl xl:w-[372px] ${
             isDark
-              ? 'border-white/[0.10] bg-[#2B343B]/90 text-[#F2F0EC] shadow-[0_20px_60px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(182,176,164,0.12)]'
-              : 'border-white/70 bg-white/85 text-[#161E2F] shadow-[0_18px_50px_rgba(22,30,47,0.12),inset_0_1px_0_rgba(255,255,255,0.95)]'
+              ? 'border-white/[0.10] bg-[#2B343B] text-[#F2F0EC] lg:bg-[#2B343B]/90 lg:shadow-[0_20px_60px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(182,176,164,0.12)]'
+              : 'border-white/70 bg-white text-[#161E2F] lg:bg-white/85 lg:shadow-[0_18px_50px_rgba(22,30,47,0.12),inset_0_1px_0_rgba(255,255,255,0.95)]'
           } ${
             mobileScreen === 'list' ? `flex ${mobileSlideClass}` : 'hidden lg:flex'
           }`}
@@ -2339,7 +2355,7 @@ export function MeridianAppShell({
                                   type="button"
                                   style={{ animationDelay: `${Math.min(idx * 30, 200)}ms` }}
                                   onClick={() => handleSelectConversation(conv.id)}
-                                  className={`mrdn-row-in flex w-full items-center gap-3 rounded-2xl border px-2.5 py-2.5 text-left transition-[transform,background-color,border-color,box-shadow] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.985] ${
+                                  className={`mrdn-row-in flex w-full items-center gap-3 rounded-2xl border px-2.5 py-2.5 text-left transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.985] ${
                                     isActive
                                       ? 'border-[#5865F2]/45 bg-[#5865F2]/14 shadow-[0_8px_22px_-10px_rgba(88,101,242,0.45)] backdrop-blur-xl dark:border-[#5865F2]/50 dark:bg-[#5865F2]/24 dark:shadow-[0_8px_24px_-10px_rgba(0,0,0,0.5)]'
                                       : 'border-transparent bg-white/35 hover:border-[#5865F2]/25 hover:bg-white/65 dark:bg-[#1B1E23]/35 dark:hover:border-[#5865F2]/35 dark:hover:bg-[#3A434B]/70'
@@ -2491,7 +2507,7 @@ export function MeridianAppShell({
                               type="button"
                               style={{ animationDelay: `${Math.min(idx * 30, 240)}ms` }}
                               onClick={() => handleSelectConversation(conv.id)}
-                              className={`mrdn-row-in flex w-full items-center gap-3 rounded-2xl border px-2.5 py-3 text-left transition-[transform,background-color,border-color,box-shadow] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.985] ${
+                              className={`mrdn-row-in flex w-full items-center gap-3 rounded-2xl border px-2.5 py-3 text-left transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.985] ${
                                 isActive
                                   ? `border-white/80 bg-white/72 ring-1 ${accentMeta.ringClass} shadow-[0_8px_24px_-10px_rgba(22,30,47,0.14)] backdrop-blur-xl dark:border-[#B6B0A4]/25 dark:bg-[#525E66]/45 dark:shadow-[0_8px_24px_-10px_rgba(0,0,0,0.45)]`
                                   : 'border-transparent border-b-[#161e2f]/[0.06] hover:bg-white/40 dark:border-b-white/[0.06] dark:hover:border-[#B6B0A4]/20 dark:hover:bg-[#525E66]/35'
@@ -2874,10 +2890,10 @@ export function MeridianAppShell({
         {/* SCREEN 2 — ACTIVE CHAT / ROOM (CENTER PANEL)                      */}
         {/* ================================================================= */}
         <main
-          className={`mrdn-pane-center relative h-full min-h-0 flex-1 flex-col overflow-hidden rounded-[32px] border backdrop-blur-2xl ${
+          className={`mrdn-pane-center relative h-full min-h-0 flex-1 flex-col overflow-hidden rounded-none border-0 shadow-none backdrop-blur-none lg:rounded-[32px] lg:border lg:backdrop-blur-2xl ${
             isDark
-              ? 'border-white/[0.10] bg-[#2B343B]/90 text-[#F2F0EC] shadow-[0_20px_60px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(182,176,164,0.12)]'
-              : 'border-white/70 bg-white/85 text-[#161E2F] shadow-[0_18px_50px_rgba(22,30,47,0.12),inset_0_1px_0_rgba(255,255,255,0.95)]'
+              ? 'border-white/[0.10] bg-[#2B343B] text-[#F2F0EC] lg:bg-[#2B343B]/90 lg:shadow-[0_20px_60px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(182,176,164,0.12)]'
+              : 'border-white/70 bg-white text-[#161E2F] lg:bg-white/85 lg:shadow-[0_18px_50px_rgba(22,30,47,0.12),inset_0_1px_0_rgba(255,255,255,0.95)]'
           } ${
             mobileScreen === 'chat' ? `flex ${mobileSlideClass}` : 'hidden lg:flex'
           }`}
@@ -3299,8 +3315,8 @@ export function MeridianAppShell({
             )}
 
           <div
-            className={`meridian-scroll-subtle relative z-10 flex-1 overflow-y-auto px-4 pb-4 pt-9 transition-[filter] duration-200 sm:px-6 ${
-              showActiveChatLockOverlay ? 'pointer-events-none select-none blur-md' : ''
+            className={`meridian-scroll-subtle relative z-10 flex-1 overflow-y-auto px-4 pb-4 pt-9 transition-opacity duration-200 sm:px-6 ${
+              showActiveChatLockOverlay ? 'pointer-events-none select-none opacity-40' : ''
             }`}
           >
             <div className={`mx-auto flex min-h-full max-w-[680px] flex-col justify-end ${msgGapClass}`}>
@@ -4552,7 +4568,7 @@ export function MeridianAppShell({
           {/* Bottom Composer Pill Bar with Reply Preview, Inline Voice Note Recorder & Smooth Send Swap */}
           <div
             aria-hidden={showActiveChatLockOverlay || undefined}
-            className={`relative z-20 shrink-0 px-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] pt-2 transition-all duration-200 sm:px-6 sm:pb-[calc(env(safe-area-inset-bottom)+1.25rem)] ${
+            className={`relative z-20 shrink-0 px-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] pt-2 transition-[transform,opacity] duration-200 sm:px-6 sm:pb-[calc(env(safe-area-inset-bottom)+1.25rem)] ${
               showActiveChatLockOverlay ? 'pointer-events-none select-none opacity-45 blur-sm' : ''
             }`}
           >
@@ -4597,7 +4613,7 @@ export function MeridianAppShell({
 
             <form onSubmit={handleSendText} className="flex items-center gap-2.5">
               <div
-                className={`flex h-[50px] flex-1 items-center gap-2.5 rounded-full border pl-4 pr-2 backdrop-blur-xl transition-[border-color,box-shadow] focus-within:ring-1 ${
+                className={`flex h-[50px] flex-1 items-center gap-2.5 rounded-full border pl-4 pr-2 backdrop-blur-xl transition-[transform,opacity] focus-within:ring-1 ${
                   isDark
                     ? 'bg-[#2B343B]/90 text-[#F2F0EC] shadow-2xl'
                     : 'bg-white/85 text-[#161E2F] shadow-[0_10px_30px_rgba(22,30,47,0.10)]'
@@ -4779,10 +4795,10 @@ export function MeridianAppShell({
         {/* ================================================================= */}
         <aside
           aria-label="Profile and Settings"
-          className={`mrdn-drawer-in relative h-full min-h-0 w-full flex-col overflow-hidden rounded-[32px] border backdrop-blur-2xl lg:w-[322px] lg:shrink-0 xl:w-[336px] ${
+          className={`mrdn-drawer-in relative h-full min-h-0 w-full flex-col overflow-hidden rounded-none border-0 shadow-none backdrop-blur-none lg:w-[322px] lg:shrink-0 lg:rounded-[32px] lg:border lg:backdrop-blur-2xl xl:w-[336px] ${
             isDark
-              ? 'border-white/[0.10] bg-[#2B343B]/90 text-[#F2F0EC] shadow-[0_20px_60px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(182,176,164,0.12)]'
-              : 'border-white/70 bg-white/85 text-[#161E2F] shadow-[0_18px_50px_rgba(22,30,47,0.12),inset_0_1px_0_rgba(255,255,255,0.95)]'
+              ? 'border-white/[0.10] bg-[#2B343B] text-[#F2F0EC] lg:bg-[#2B343B]/90 lg:shadow-[0_20px_60px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(182,176,164,0.12)]'
+              : 'border-white/70 bg-white text-[#161E2F] lg:bg-white/85 lg:shadow-[0_18px_50px_rgba(22,30,47,0.12),inset_0_1px_0_rgba(255,255,255,0.95)]'
           } ${
             mobileScreen === 'profile'
               ? `flex ${mobileSlideClass}`
@@ -4912,8 +4928,13 @@ export function MeridianAppShell({
                 <p className="text-[11px] font-semibold uppercase tracking-wider text-[#384358] dark:text-[#B6B0A4]/75">
                   Spotify
                 </p>
+                {liveSpotifyError && (
+                  <p role="alert" className="text-[11.5px] leading-relaxed text-red-600 dark:text-red-300">
+                    {liveSpotifyError}
+                  </p>
+                )}
                 {!liveSpotify.connected ? (
-                  <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#161e2f]/[0.08] bg-white/65 p-3 backdrop-blur-xl dark:border-zinc-800 dark:bg-zinc-900/70">
+                  <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#161e2f]/[0.08] bg-white/90 p-3 dark:border-zinc-800 dark:bg-zinc-900">
                     <div className="flex min-w-0 items-center gap-2.5">
                       <SpotifyVectorMark className="h-5 w-5 shrink-0" />
                       <div className="min-w-0">
@@ -4927,15 +4948,16 @@ export function MeridianAppShell({
                         </p>
                       </div>
                     </div>
-                    <a
-                      href="/api/spotify/login"
+                    <button
+                      type="button"
+                      onClick={() => void handleConnectSpotify()}
                       className="inline-flex h-8 shrink-0 items-center justify-center whitespace-nowrap rounded-full bg-[#1DB954] px-3 text-[11.5px] font-semibold text-[#0E1210] transition-opacity hover:opacity-90 active:scale-[0.97]"
                     >
                       Connect Spotify
-                    </a>
+                    </button>
                   </div>
                 ) : liveSpotify.track ? (
-                  <div className="rounded-2xl border border-[#161e2f]/[0.08] bg-white/65 p-3 backdrop-blur-xl dark:border-zinc-800 dark:bg-zinc-900/70">
+                  <div className="rounded-2xl border border-[#161e2f]/[0.08] bg-white/90 p-3 dark:border-zinc-800 dark:bg-zinc-900">
                     <div className="flex items-center gap-3">
                       {liveSpotify.track.albumArt && !spotifyAlbumArtFailed ? (
                         <img
@@ -5002,7 +5024,7 @@ export function MeridianAppShell({
                     </div>
                   </div>
                 ) : (
-                  <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#161e2f]/[0.08] bg-white/65 p-3 backdrop-blur-xl dark:border-zinc-800 dark:bg-zinc-900/70">
+                  <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#161e2f]/[0.08] bg-white/90 p-3 dark:border-zinc-800 dark:bg-zinc-900">
                     <div className="flex min-w-0 items-center gap-2.5">
                       <SpotifyVectorMark className="h-5 w-5 shrink-0" />
                       <div className="min-w-0">
@@ -5503,7 +5525,7 @@ export function MeridianAppShell({
               onSignOut={onSignOut}
               onNotify={showToast}
               spotifyConnection={spotifyConnection}
-              onConnectSpotify={onConnectSpotify}
+              onConnectSpotify={handleConnectSpotify}
               onDisconnectSpotify={handleDisconnectSpotify}
               onToggleSpotifyShare={handleToggleSpotifyShare}
             />

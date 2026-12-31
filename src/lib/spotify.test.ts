@@ -94,3 +94,31 @@ test('normalizeSpotifyMePayload handles disconnected and live track payloads saf
   );
 });
 
+test('normalizeSpotifyMePayload reads Spotify current-playing responses', () => {
+  assert.deepEqual(
+    normalizeSpotifyMePayload({
+      connected: true,
+      is_playing: true,
+      item: {
+        name: 'Let Down',
+        artists: [{ name: 'Radiohead' }],
+        album: {
+          images: [{ url: 'https://i.scdn.co/image/album' }],
+        },
+        external_urls: { spotify: 'https://open.spotify.com/track/example' },
+      },
+    }),
+    {
+      connected: true,
+      isPlaying: true,
+      displayName: null,
+      track: {
+        title: 'Let Down',
+        artist: 'Radiohead',
+        albumArt: 'https://i.scdn.co/image/album',
+        trackUrl: 'https://open.spotify.com/track/example',
+      },
+    }
+  );
+});
+

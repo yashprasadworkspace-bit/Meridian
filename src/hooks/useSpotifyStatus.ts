@@ -1,4 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { App as CapacitorApp } from '@capacitor/app';
+import { Capacitor } from '@capacitor/core';
+import {
+  completeSpotifyAuthorization,
+  disconnectSpotify,
+  fetchSpotifyCurrentlyPlaying,
+  startSpotifyAuthorization,
+} from '../lib/spotify-client';
 
 export interface SpotifyStatusTrack {
   title: string;
@@ -18,6 +26,7 @@ export interface UseSpotifyStatusResult {
   data: SpotifyStatusData;
   loading: boolean;
   error: string | null;
+  connect: () => Promise<void>;
   disconnect: () => Promise<void>;
   refresh: () => Promise<void>;
 }
@@ -46,7 +55,8 @@ export function normalizeSpotifyMePayload(payload: unknown): SpotifyStatusData {
 
   const rawTrack =
     (raw.track && typeof raw.track === 'object' ? raw.track : null) ??
-    (raw.currentTrack && typeof raw.currentTrack === 'object' ? raw.currentTrack : null);
+    (raw.currentTrack && typeof raw.currentTrack === 'object' ? raw.currentTrack : null) ??
+    (raw.item && typeof raw.item === 'object' ? raw.item : null);
 
   let track: SpotifyStatusTrack | null = null;
   if (rawTrack) {
@@ -66,9 +76,15 @@ export function normalizeSpotifyMePayload(payload: unknown): SpotifyStatusData {
             .filter(Boolean)
             .join(', ')
         : '');
+    const albumImages =
+      isRecord(t.album) && Array.isArray(t.album.images) ? t.album.images : [];
+    const firstAlbumImage = albumImages.find(isRecord);
     const albumArt =
-      extractText(t.albumArt ?? t.albumImageUrl ?? t.imageUrl ?? t.coverUrl) || null;
-    const trackUrl = extractText(t.trackUrl ?? t.externalUrl ?? t.url) || undefined;
+      extractText(t.albumArt ?? t.albumImageUrl ?? t.imageUrl ?? t.coverUrl) ||
+      (firstAlbumImage ? extractText(firstAlbumImage.url) || null : null);
+    const externalUrls = isRecord(t.external_urls) ? t.external_urls : {};
+    const trackUrl =
+      extractText(t.trackUrl ?? t.externalUrl ?? t.url ?? externalUrls.spotify) || undefined;
 
     if (title && artist) {
       track = { title, artist, albumArt, trackUrl };
@@ -78,6 +94,7 @@ export function normalizeSpotifyMePayload(payload: unknown): SpotifyStatusData {
   const isPlaying = Boolean(
     track &&
       (raw.isPlaying === true ||
+        raw.is_playing === true ||
         (rawTrack && (rawTrack as Record<string, unknown>).isPlaying === true))
   );
 
@@ -91,85 +108,170 @@ export function normalizeSpotifyMePayload(payload: unknown): SpotifyStatusData {
   };
 }
 
-export function useSpotifyStatus(pollIntervalMs = 5000): UseSpotifyStatusResult {
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+function getErrorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+export function useSpotifyStatus(pollIntervalMs = 15_000): UseSpotifyStatusResult {
   const [data, setData] = useState<SpotifyStatusData>(DEFAULT_SPOTIFY_STATUS);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const mountedRef = useRef(true);
+  const callbackInProgressRef = useRef(false);
+  const processedCallbackUrlRef = useRef<string | null>(null);
+  const requestInProgressRef = useRef(false);
 
   const fetchStatus = useCallback(async () => {
+    if (requestInProgressRef.current) return;
+    requestInProgressRef.current = true;
     try {
-      const response = await fetch('/api/spotify/me', {
-        method: 'GET',
-        credentials: 'include',
-        cache: 'no-store',
-        headers: { Accept: 'application/json' },
-      });
-
+      const result = await fetchSpotifyCurrentlyPlaying();
       if (!mountedRef.current) return;
-
-      const contentType = response.headers.get('content-type') ?? '';
-      if (!response.ok || !contentType.toLowerCase().includes('application/json')) {
-        setData(DEFAULT_SPOTIFY_STATUS);
-        setError(null);
-        return;
-      }
-
-      const json: unknown = await response.json();
-      if (!mountedRef.current) return;
-      setData(normalizeSpotifyMePayload(json));
+      const nextData = !result.connected
+        ? DEFAULT_SPOTIFY_STATUS
+        : result.payload === null
+          ? { ...DEFAULT_SPOTIFY_STATUS, connected: true }
+          : normalizeSpotifyMePayload({ ...result.payload, connected: true });
+      setData((current) =>
+        JSON.stringify(current) === JSON.stringify(nextData) ? current : nextData
+      );
       setError(null);
     } catch (err) {
       if (!mountedRef.current) return;
-      setData(DEFAULT_SPOTIFY_STATUS);
-      setError(err instanceof Error ? err.message : 'Unable to reach Spotify status');
+      setError(getErrorMessage(err));
     } finally {
+      requestInProgressRef.current = false;
       if (mountedRef.current) {
         setLoading(false);
       }
     }
   }, []);
 
+  const connect = useCallback(async () => {
+    try {
+      setError(null);
+      await startSpotifyAuthorization();
+    } catch (err) {
+      const message = getErrorMessage(err);
+      if (mountedRef.current) setError(message);
+      throw err;
+    }
+  }, []);
+
   const disconnect = useCallback(async () => {
     try {
-      await fetch('/api/spotify/disconnect', {
-        method: 'POST',
-        credentials: 'include',
-      });
-    } catch {
-      // Ignore network errors when clearing client state
-    } finally {
+      await disconnectSpotify();
       if (mountedRef.current) {
         setData(DEFAULT_SPOTIFY_STATUS);
         setError(null);
       }
+    } catch (err) {
+      if (mountedRef.current) setError(getErrorMessage(err));
     }
   }, []);
 
+  const handleAuthorizationCallback = useCallback(async (url: string) => {
+    const callback = new URL(url);
+    if (!callback.searchParams.has('code') && !callback.searchParams.has('error')) return;
+    if (callbackInProgressRef.current || processedCallbackUrlRef.current === url) return;
+
+    callbackInProgressRef.current = true;
+    processedCallbackUrlRef.current = url;
+    try {
+      await completeSpotifyAuthorization(url);
+      if (!Capacitor.isNativePlatform()) {
+        callback.searchParams.delete('code');
+        callback.searchParams.delete('state');
+        callback.searchParams.delete('error');
+        callback.searchParams.delete('error_description');
+        window.history.replaceState(
+          {},
+          document.title,
+          `${callback.pathname}${callback.search}${callback.hash}`
+        );
+      }
+      await fetchStatus();
+    } catch (err) {
+      if (mountedRef.current) setError(getErrorMessage(err));
+    } finally {
+      callbackInProgressRef.current = false;
+    }
+  }, [fetchStatus]);
+
   useEffect(() => {
     mountedRef.current = true;
-    void fetchStatus();
+    let timeoutId: number | undefined;
+    let active = true;
 
-    if (pollIntervalMs <= 0) {
-      return () => {
-        mountedRef.current = false;
-      };
-    }
-
-    const intervalId = window.setInterval(() => {
-      void fetchStatus();
-    }, pollIntervalMs);
+    const poll = async () => {
+      await fetchStatus();
+      if (active && pollIntervalMs > 0) {
+        timeoutId = window.setTimeout(() => void poll(), pollIntervalMs);
+      }
+    };
+    void poll();
 
     return () => {
+      active = false;
       mountedRef.current = false;
-      window.clearInterval(intervalId);
+      if (timeoutId !== undefined) window.clearTimeout(timeoutId);
     };
   }, [fetchStatus, pollIntervalMs]);
+
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) {
+      void handleAuthorizationCallback(window.location.href);
+      return;
+    }
+
+    let active = true;
+    let urlListener: { remove: () => Promise<void> } | undefined;
+    let stateListener: { remove: () => Promise<void> } | undefined;
+
+    void CapacitorApp.addListener('appUrlOpen', ({ url }) => {
+      void handleAuthorizationCallback(url);
+    }).then((listener) => {
+      if (active) {
+        urlListener = listener;
+      } else {
+        void listener.remove();
+      }
+    }).catch((err: unknown) => {
+      if (active) setError(getErrorMessage(err));
+    });
+    void CapacitorApp.addListener('appStateChange', ({ isActive }) => {
+      if (isActive) void fetchStatus();
+    }).then((listener) => {
+      if (active) {
+        stateListener = listener;
+      } else {
+        void listener.remove();
+      }
+    }).catch((err: unknown) => {
+      if (active) setError(getErrorMessage(err));
+    });
+    void CapacitorApp.getLaunchUrl().then((launch) => {
+      if (active && launch?.url) void handleAuthorizationCallback(launch.url);
+    }).catch((err: unknown) => {
+      if (active) setError(getErrorMessage(err));
+    });
+
+    return () => {
+      active = false;
+      void urlListener?.remove();
+      void stateListener?.remove();
+    };
+  }, [fetchStatus, handleAuthorizationCallback]);
 
   return {
     data,
     loading,
     error,
+    connect,
     disconnect,
     refresh: fetchStatus,
   };

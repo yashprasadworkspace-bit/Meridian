@@ -561,7 +561,7 @@ export function WelcomeOnboarding({
                     aria-selected={active}
                     aria-label={`Slide ${slideNum} of 3`}
                     onClick={() => goToSlide(slideNum)}
-                    className={`h-2 cursor-pointer rounded-full transition-all duration-200 ${
+                    className={`h-2 cursor-pointer rounded-full transition-opacity duration-200 ${
                       active
                         ? 'w-7 bg-[#1B1E23] dark:bg-[#F2F0EC]'
                         : completed

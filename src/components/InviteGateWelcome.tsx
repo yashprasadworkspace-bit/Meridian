@@ -442,9 +442,14 @@ export function InviteGateWelcome({
       if (!authRequired) setSheetOpen(false);
       onEnterApp();
     } catch (error) {
-      triggerError(
-        error instanceof Error ? error.message : 'Could not complete Google sign-in. Please try again.'
-      );
+      const errorRecord = typeof error === 'object' && error !== null ? error : {};
+      const code =
+        'code' in errorRecord && typeof errorRecord.code === 'string' ? errorRecord.code : '';
+      const message =
+        'message' in errorRecord && typeof errorRecord.message === 'string'
+          ? errorRecord.message
+          : '';
+      triggerError(`${code || 'no-code'}: ${message || JSON.stringify(error)}`);
     } finally {
       setIsLoading(false);
     }
@@ -453,14 +458,14 @@ export function InviteGateWelcome({
   return (
     <div
       onMouseMove={handleMouseMove}
-      className={`relative flex h-[100dvh] w-full flex-col justify-between overflow-hidden overscroll-none antialiased transition-[transform,opacity,filter] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+      className={`relative flex h-[100dvh] w-full flex-col justify-between overflow-hidden overscroll-none antialiased transition-[transform,opacity] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
         isDark
           ? 'bg-[#1B1E23] text-[#F2F0EC]'
           : 'bg-gradient-to-br from-[#FFA586]/45 via-[#F3E7E2] to-[#E8D7CE] text-[#161E2F]'
       } ${
         isExiting
-          ? 'scale-[1.06] opacity-0 blur-[14px]'
-          : 'scale-100 opacity-100 blur-0'
+          ? 'scale-[1.06] opacity-0'
+          : 'scale-100 opacity-100'
       }`}
     >
       {/* Subtle theme-matched ambient glow */}
