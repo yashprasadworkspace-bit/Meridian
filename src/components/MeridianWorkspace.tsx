@@ -935,7 +935,7 @@ export function MeridianWorkspace({
       gameInvite: {
         gameId,
         hostName: currentUser.name,
-        label: `${meta.name} rematch — Play Now`,
+        label: `${meta.name} rematch - Play Now`,
       },
       reactions: [],
       isFresh: true,
@@ -956,7 +956,7 @@ export function MeridianWorkspace({
       timestamp: nowISO(),
       read: false,
       gameResult: result,
-      reactions: [{ emoji: '🔥', count: 1, reactedByMe: true }],
+      reactions: [{ emoji: 'ðŸ”¥', count: 1, reactedByMe: true }],
       isFresh: true,
     };
     setMessages((prev) => [...prev, resultMsg]);
@@ -1242,7 +1242,7 @@ export function MeridianWorkspace({
       voiceNote: {
         durationSec,
         bars,
-        transcript: 'Recorded voice note — automated transcript will sync once uploaded.',
+        transcript: 'Recorded voice note - automated transcript will sync once uploaded.',
       },
       reactions: [],
       isFresh: true,
@@ -1473,7 +1473,7 @@ export function MeridianWorkspace({
             })}
             {rooms.length === 0 && (
               <p className="py-5 text-center text-[12px] text-white/45">
-                No rooms yet — create a room to get started
+                No rooms yet - create a room to get started
               </p>
             )}
           </nav>
@@ -1549,7 +1549,7 @@ export function MeridianWorkspace({
             })}
             {dms.length === 0 && (
               <p className="py-5 text-center text-[12px] text-white/45">
-                No chats yet — click + to start
+                No chats yet - click + to start
               </p>
             )}
           </nav>
@@ -2651,7 +2651,7 @@ export function MeridianWorkspace({
                                 {msg.gameInvite.label}
                               </p>
                               <p className="mt-0.5 font-mono text-[10px] text-white/40">
-                                {GAME_META[msg.gameInvite.gameId].name} · Arcade
+                                {GAME_META[msg.gameInvite.gameId].name} . Arcade
                               </p>
                             </div>
                           </div>
@@ -3240,7 +3240,7 @@ export function MeridianWorkspace({
                 }`}
               />
 
-              {/* Right side: only 2 items (Smile + Smart Mic ↔ Send Morph) */}
+              {/* Right side: only 2 items (Smile + Smart Mic â†” Send Morph) */}
               <div className="relative flex shrink-0 items-center">
                 <button
                   type="button"

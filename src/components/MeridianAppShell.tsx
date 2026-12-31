@@ -1772,7 +1772,7 @@ export function MeridianAppShell({
         subtitle: activity.detail ?? `Synced with ${sourceConv.name}`,
         muted: false,
       });
-      showToast(`Listening along · ${activity.label}`);
+      showToast(`Listening along . ${activity.label}`);
       return;
     }
     showToast(activity.label);
@@ -1849,7 +1849,7 @@ export function MeridianAppShell({
           : 'bg-gradient-to-br from-[#FFA586]/45 via-[#F3E7E2] to-[#E8D7CE] text-[#161E2F]'
       }`}
     >
-      {/* Strictly gated ambient radial orbs — zero sunset red/peach in Dark Mode */}
+      {/* Strictly gated ambient radial orbs - zero sunset red/peach in Dark Mode */}
       {isDark ? (
         <>
           <div
@@ -1897,7 +1897,7 @@ export function MeridianAppShell({
       {/* Floating 3-Panel Responsive Shell */}
       <div className="relative z-10 flex h-full w-full gap-0 p-0 lg:mx-auto lg:max-w-[1440px] lg:gap-4 lg:p-4">
         {/* ================================================================= */}
-        {/* SCREEN 1 — CHATS & STORIES (LEFT PANEL)                           */}
+        {/* SCREEN 1 - CHATS & STORIES (LEFT PANEL)                           */}
         {/* ================================================================= */}
         <aside
           className={`mrdn-pane-left relative h-full min-h-0 w-full flex-col overflow-hidden rounded-none border-0 shadow-none backdrop-blur-none lg:w-[356px] lg:shrink-0 lg:rounded-[32px] lg:border lg:backdrop-blur-2xl xl:w-[372px] ${
@@ -2298,7 +2298,7 @@ export function MeridianAppShell({
                   <div className="flex flex-col items-center gap-3 py-12 text-center">
                     <p className="text-[13.5px] text-[#384358] dark:text-[#B6B0A4]">
                       {conversations.length === 0
-                        ? 'No conversations yet — click + to start a chat'
+                        ? 'No conversations yet - click + to start a chat'
                         : 'No chats match this filter.'}
                     </p>
                     {conversations.length === 0 || activeFilter === 'dms' ? (
@@ -2430,7 +2430,7 @@ export function MeridianAppShell({
                                     <div className="mt-0.5 flex min-w-0 items-center gap-1 text-[12.5px] text-[#384358] dark:text-[#D5D0C5]">
                                       {lockedChatIds.includes(conv.id) ? (
                                         <span className="min-w-0 flex-1 truncate italic text-[#541a2e]/80 dark:text-[#B6B0A4]/80">
-                                          Locked chat · Enter passcode to view
+                                          Locked chat . Enter passcode to view
                                         </span>
                                       ) : (
                                         <>
@@ -2577,7 +2577,7 @@ export function MeridianAppShell({
                                 <div className="mt-0.5 flex min-w-0 items-center gap-1 text-[12.5px] text-[#384358] dark:text-[#B6B0A4]">
                                   {lockedChatIds.includes(conv.id) ? (
                                     <span className="min-w-0 flex-1 truncate italic text-[#541a2e]/80 dark:text-[#B6B0A4]/80">
-                                      Locked chat · Enter passcode to view
+                                      Locked chat . Enter passcode to view
                                     </span>
                                   ) : (
                                     <>
@@ -2611,7 +2611,7 @@ export function MeridianAppShell({
                                       title={`${conv.streakDays}-day hangout streak`}
                                       className="inline-flex shrink-0 items-center rounded-full border border-[#ffa586]/50 bg-[#ffa586]/25 px-1.5 py-[1px] font-mono text-[9.5px] font-semibold tabular-nums text-[#541a2e] dark:border-[#B6B0A4]/35 dark:bg-[#B6B0A4]/15 dark:text-[#B6B0A4]"
                                     >
-                                      🔥 {conv.streakDays}d
+                                      ðŸ”¥ {conv.streakDays}d
                                     </span>
                                   ) : null}
                                   {conv.isPinned && (
@@ -2683,7 +2683,7 @@ export function MeridianAppShell({
                           <PhoneOutgoing className="h-3.5 w-3.5 shrink-0 text-[#541a2e] dark:text-[#B6B0A4]" />
                         )}
                         <span className="truncate">
-                          {formatSmartDate(call.timeLabel)} · {call.duration}
+                          {formatSmartDate(call.timeLabel)} . {call.duration}
                         </span>
                       </div>
                     </div>
@@ -2892,7 +2892,7 @@ export function MeridianAppShell({
         </aside>
 
         {/* ================================================================= */}
-        {/* SCREEN 2 — ACTIVE CHAT / ROOM (CENTER PANEL)                      */}
+        {/* SCREEN 2 - ACTIVE CHAT / ROOM (CENTER PANEL)                      */}
         {/* ================================================================= */}
         <main
           className={`mrdn-pane-center relative h-full min-h-0 flex-1 flex-col overflow-hidden rounded-none border-0 shadow-none backdrop-blur-none lg:rounded-[32px] lg:border lg:backdrop-blur-2xl ${
@@ -2977,7 +2977,7 @@ export function MeridianAppShell({
                     <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[11.5px] font-medium text-[#1DB954]">
                       <SpotifyVectorMark className="h-3.5 w-3.5 shrink-0" />
                       <span className="truncate">
-                        Listening to {activeConversation.spotifyTrack.title} ·{' '}
+                        Listening to {activeConversation.spotifyTrack.title} .{' '}
                         {activeConversation.spotifyTrack.artist}
                       </span>
                     </div>
@@ -3344,7 +3344,7 @@ export function MeridianAppShell({
                     </h3>
                     <p className="mt-0.5 text-[12px] text-[#384358] dark:text-[#B6B0A4]/75">
                       {activeConversation.connectedLabel ?? 'Connected recently'}
-                      {' · '}
+                      {' . '}
                       {activeConversation.sharedMediaCount ?? 0} shared items
                     </p>
                   </div>
@@ -3371,7 +3371,7 @@ export function MeridianAppShell({
                   </div>
                   <p className="mt-0.5 inline-flex items-center gap-1.5 text-[11px] font-medium text-[#384358] dark:text-[#B6B0A4]/75">
                     <Lock className="h-3 w-3 shrink-0 text-[#059669] dark:text-[#10B981]" />
-                    <span>End-to-end encrypted · Only members in this room can read messages.</span>
+                    <span>End-to-end encrypted . Only members in this room can read messages.</span>
                   </p>
                 </div>
               )}
@@ -4510,7 +4510,7 @@ export function MeridianAppShell({
                 </span>
                 <p className="truncate text-[12px] font-semibold text-[#161e2f] dark:text-[#F2F0EC]">
                   {activeCall?.isMinimized
-                    ? `In call · ${activeCall.name}`
+                    ? `In call . ${activeCall.name}`
                     : miniPlayer?.title}
                 </p>
                 {miniPlayer && !activeCall?.isMinimized && (
@@ -4773,7 +4773,7 @@ export function MeridianAppShell({
                         void onSendMessage?.({
                           conversationId: activeConversation.id,
                           senderName: profile.name || 'You',
-                          text: 'Started a Watch-Together room � tap Watch-Together to join!',
+                          text: 'Started a Watch-Together room — tap Watch-Together to join!',
                         });
                       }}
                       className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-[13px] text-[#161e2f] transition-colors hover:bg-[#161e2f]/[0.06] dark:text-[#F2F0EC] dark:hover:bg-[#525E66]/35"
@@ -4790,7 +4790,7 @@ export function MeridianAppShell({
                         void onSendMessage?.({
                           conversationId: activeConversation.id,
                           senderName: profile.name || 'You',
-                          text: 'Invited you to Play Game � tap Play Game to join!',
+                          text: 'Invited you to Play Game — tap Play Game to join!',
                         });
                       }}
                       className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-[13px] text-[#161e2f] transition-colors hover:bg-[#161e2f]/[0.06] dark:text-[#F2F0EC] dark:hover:bg-[#525E66]/35"
@@ -4806,7 +4806,7 @@ export function MeridianAppShell({
         </main>
 
         {/* ================================================================= */}
-        {/* SCREEN 3 — PROFILE & SETTINGS (COLLAPSIBLE RIGHT DRAWER)          */}
+        {/* SCREEN 3 - PROFILE & SETTINGS (COLLAPSIBLE RIGHT DRAWER)          */}
         {/* ================================================================= */}
         <aside
           aria-label="Profile and Settings"
@@ -5246,12 +5246,12 @@ export function MeridianAppShell({
                 <span>{drawerSubtitle}</span>
                 {profileSubject === 'me' && (
                   <>
-                    <span aria-hidden="true">·</span>
+                    <span aria-hidden="true">.</span>
                     <span className="inline-flex items-center gap-1 text-[#161e2f] dark:text-[#F2F0EC]">
                       <StatusIndicator status={presenceStatus} size="xs" />
                       <span>
                         {presenceStatus === 'online'
-                          ? 'Active now · Online'
+                          ? 'Active now . Online'
                           : presenceMeta.label}
                       </span>
                     </span>
@@ -5571,7 +5571,7 @@ export function MeridianAppShell({
         </div>
       )}
 
-      {/* Full-Screen In-App Live Camera (merisnap / meriac) — z-50 */}
+      {/* Full-Screen In-App Live Camera (merisnap / meriac) - z-50 */}
       {cameraTarget && (
         <LiveCameraModal
           mode={cameraTarget === 'story' ? 'meriarc' : 'merishot'}
@@ -5581,7 +5581,7 @@ export function MeridianAppShell({
         />
       )}
 
-      {/* Full-Screen Story Viewer — z-50 */}
+      {/* Full-Screen Story Viewer - z-50 */}
       {activeStory && (
         <StoryViewerModal
           story={activeStory}
@@ -5590,7 +5590,7 @@ export function MeridianAppShell({
         />
       )}
 
-      {/* Full-Screen Media Lightbox — z-50 */}
+      {/* Full-Screen Media Lightbox - z-50 */}
       {lightboxState && (
         <PhotoLightboxModal
           items={lightboxState.items}
@@ -5599,7 +5599,7 @@ export function MeridianAppShell({
         />
       )}
 
-      {/* Create Modal (Private Room, Group Chat, or New merisnap) — z-50 */}
+      {/* Create Modal (Private Room, Group Chat, or New merisnap) - z-50 */}
       {createModalState.open && (
         <CreateChatModal
           defaultMode={createModalState.defaultMode}
@@ -5609,7 +5609,7 @@ export function MeridianAppShell({
         />
       )}
 
-      {/* Watch-Together Modal — z-50 */}
+      {/* Watch-Together Modal - z-50 */}
       {watchOpen && (
         <WatchTogetherModal
           roomName={onboardingProfile?.roomId || activeConversation.name}
@@ -5623,7 +5623,7 @@ export function MeridianAppShell({
         />
       )}
 
-      {/* Inbuilt Games Modal — z-50 */}
+      {/* Inbuilt Games Modal - z-50 */}
       {gamesOpen && (
         <GamesModal
           roomName={activeConversation.name}
@@ -5632,7 +5632,7 @@ export function MeridianAppShell({
           onShareResult={(res) => {
             appendOutgoingMessage(
               activeConversation.id,
-              { text: `Games · ${res.title}: ${res.summary} (${res.metric})` },
+              { text: `Games . ${res.title}: ${res.summary} (${res.metric})` },
               `Shared ${res.title} score`
             );
           }}
@@ -5640,7 +5640,7 @@ export function MeridianAppShell({
         />
       )}
 
-      {/* Edit Profile Modal — z-50 */}
+      {/* Edit Profile Modal - z-50 */}
       {editProfileOpen && (
         <ProfileSettingsModal
           displayName={profile.displayName}
@@ -5689,7 +5689,7 @@ export function MeridianAppShell({
         />
       )}
 
-      {/* 4-Digit Passcode Setup / Verify / Change Modal — z-50 */}
+      {/* 4-Digit Passcode Setup / Verify / Change Modal - z-50 */}
       {passcodeModalState.open && (
         <PasscodeModal
           mode={passcodeModalState.mode}
@@ -5713,7 +5713,7 @@ export function MeridianAppShell({
                 delete copy[targetConvId];
                 return copy;
               });
-              showToast('Passcode set · Chat locked');
+              showToast('Passcode set . Chat locked');
             } else if (mode === 'verify-disable' && targetConvId) {
               setLockedChatIds((prev) => {
                 const next = prev.filter((id) => id !== targetConvId);
@@ -5729,7 +5729,7 @@ export function MeridianAppShell({
         />
       )}
 
-      {/* Voice / Video Call Overlay (LiveKit-Ready) — z-50 */}
+      {/* Voice / Video Call Overlay (LiveKit-Ready) - z-50 */}
       {activeCall && (
         <MeridianCallOverlay
           conversationId={activeCall.conversationId}

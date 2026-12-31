@@ -96,7 +96,7 @@ export const SpotifyStatusBadge = React.memo(function SpotifyStatusBadge({
     ? `-${formatMs(track.durationMs! - track.progressMs!)}`
     : null;
 
-  const label = `${track.title} — ${track.artist}`;
+  const label = `${track.title} - ${track.artist}`;
 
   if (variant === 'avatar') {
     return (
@@ -140,7 +140,7 @@ export const SpotifyStatusBadge = React.memo(function SpotifyStatusBadge({
           aria-hidden="true"
           className="shrink-0 text-[10.5px] text-[#6B6860] dark:text-[#B6B0A4]"
         >
-          ·
+          .
         </span>
         <span className="truncate text-[11px] text-[#6B6860] dark:text-[#B6B0A4]">
           {track.artist}

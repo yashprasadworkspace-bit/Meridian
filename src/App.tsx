@@ -452,7 +452,7 @@ export default function App({
         </div>
       ) : !authProfileReady ? (
         <div className="flex h-full items-center justify-center text-[13px] text-[#384358] dark:text-[#B6B0A4]">
-          Restoring your Meridian account…
+          Restoring your Meridian accountâ€¦
         </div>
       ) : stage === 'splash' || stage === 'workspace' ? (
         <div className="mrdn-portal-in h-full w-full">
