@@ -1428,12 +1428,12 @@ export function ProfileSettingsModal({
       aria-modal="true"
       aria-label="Edit Profile"
       onClick={onClose}
-      className="mrdn-backdrop-in fixed inset-0 z-50 flex items-end justify-center bg-[#161e2f]/35 p-0 backdrop-blur-xl dark:bg-[#1B1E23]/82 sm:items-center sm:p-4"
+      className="mrdn-backdrop-in fixed inset-0 z-50 flex items-end justify-center bg-[#161e2f]/55 p-0 backdrop-blur-xl dark:bg-[#1B1E23]/92 sm:items-center sm:p-4"
     >
       <form
         onSubmit={(event) => void handleSubmit(event)}
         onClick={(e) => e.stopPropagation()}
-        className="mrdn-modal-in meridian-scroll-subtle max-h-[90dvh] w-full max-w-[410px] overflow-y-auto rounded-t-[30px] border border-white/85 bg-white/95 shadow-[0_28px_80px_rgba(22,30,47,0.18),inset_0_1px_0_rgba(255,255,255,0.95)] backdrop-blur-2xl dark:border-white/[0.10] dark:bg-[#2B343B] dark:shadow-[0_28px_80px_rgba(0,0,0,0.72),inset_0_1px_0_rgba(182,176,164,0.12)] sm:rounded-[30px]"
+        className="mrdn-modal-in meridian-scroll-subtle max-h-[90dvh] w-full max-w-[410px] overflow-y-auto rounded-t-[30px] border border-white/85 bg-white shadow-[0_28px_80px_rgba(22,30,47,0.22),inset_0_1px_0_rgba(255,255,255,0.95)] dark:border-white/[0.12] dark:bg-[#2B343B] dark:shadow-[0_28px_80px_rgba(0,0,0,0.82),inset_0_1px_0_rgba(182,176,164,0.12)] sm:rounded-[30px]"
       >
         {/* Live Profile Card Preview Banner */}
         <div
@@ -1460,9 +1460,9 @@ export function ProfileSettingsModal({
           </div>
         </div>
 
-        <div className="space-y-4 px-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-0 sm:pb-6">
-          <div className="-mt-8 flex items-end justify-between gap-3">
-            <div className="relative inline-flex rounded-full bg-white p-[3px] shadow-lg dark:bg-[#2B343B]">
+        <div className="relative z-10 space-y-4 px-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-0 sm:pb-6">
+          <div className="flex items-end justify-between gap-3">
+            <div className="relative -mt-8 inline-flex rounded-full bg-white p-[3px] shadow-lg dark:bg-[#2B343B]">
               <span
                 style={{ boxShadow: `0 0 0 2.5px ${nextAccent}` }}
                 className="rounded-full"
@@ -1476,7 +1476,7 @@ export function ProfileSettingsModal({
                 />
               </span>
             </div>
-            <div className="flex flex-wrap justify-end gap-1.5">
+            <div className="mt-2 flex flex-wrap justify-end gap-1.5">
               {MONOGRAM_TONE_CHOICES.map((choice) => (
                 <button
                   key={choice.id}

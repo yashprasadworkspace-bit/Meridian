@@ -695,10 +695,10 @@ export function FriendProfileDrawer({
           )}
         </div>
 
-        <div className="px-4">
+        <div className="relative z-10 px-4">
           {/* Overlapping Avatar + Accent Ring + Presence Dot */}
-          <div className="-mt-9 mb-2.5 flex items-end justify-between gap-3">
-            <div className="relative inline-flex rounded-full bg-white p-[3px] shadow-lg dark:bg-[#2B343B]">
+          <div className="mb-2.5 flex items-end justify-between gap-3">
+            <div className="relative -mt-9 inline-flex rounded-full bg-white p-[3px] shadow-lg dark:bg-[#2B343B]">
               <span
                 style={{ boxShadow: `0 0 0 2.5px ${accentHex}` }}
                 className="rounded-full"
@@ -720,7 +720,7 @@ export function FriendProfileDrawer({
             </div>
 
             {/* Compact Stats Pills */}
-            <div className="flex items-center gap-1.5 pb-0.5">
+            <div className="mt-2 flex items-center gap-1.5 pb-0.5">
               <div className="rounded-xl border border-[#161E2F]/[0.08] bg-[#161E2F]/[0.04] px-2.5 py-1 text-center dark:border-white/[0.08] dark:bg-[#1B1E23]">
                 <p className="font-mono text-[12px] font-bold leading-none tabular-nums">
                   {friendPosts.length}
