@@ -35,15 +35,21 @@ export function ActiveNowStrip({
   myDisplayName,
   myInitials,
   myStatus = 'online',
+  hasActiveStory = false,
+  storyJustPublished = false,
   onSelectConversation,
   onJoinLounge,
+  onTapMyBubble,
 }: {
   conversations: ConversationItem[];
   myDisplayName: string;
   myInitials: string;
   myStatus?: StatusIndicatorStatus;
+  hasActiveStory?: boolean;
+  storyJustPublished?: boolean;
   onSelectConversation: (convId: string) => void;
   onJoinLounge: () => void;
+  onTapMyBubble?: () => void;
 }) {
   const normalizedMe = (myDisplayName || '').trim().toLowerCase();
 
@@ -83,34 +89,57 @@ export function ActiveNowStrip({
           </span>
         </button>
 
-        {/* Your presence bubble */}
+        {/* Your presence / active story bubble */}
         <button
           type="button"
           onClick={() => {
             triggerHaptic(8);
-            onJoinLounge();
+            if (onTapMyBubble) onTapMyBubble();
+            else onJoinLounge();
           }}
-          aria-label="Open story camera from your avatar"
-          className="flex w-12 shrink-0 flex-col items-center gap-1 text-center transition-transform active:scale-[0.94]"
+          aria-label={hasActiveStory ? 'View your published story' : 'Open story camera from your avatar'}
+          className={`flex w-12 shrink-0 flex-col items-center gap-1 text-center transition-transform active:scale-[0.94] ${
+            storyJustPublished ? 'mrdn-story-publish-pop' : ''
+          }`}
         >
-          <span className="relative inline-flex">
-            <MonogramBadge
-              name={myDisplayName || 'You'}
-              initials={myInitials || 'YO'}
-              tone="amber"
-              sizeClassName="h-11 w-11"
-              textClassName="text-[12px]"
-            />
+          <span className="relative inline-flex items-center justify-center">
+            {hasActiveStory ? (
+              <span className="relative inline-flex h-[50px] w-[50px] items-center justify-center rounded-full p-[2.5px]">
+                <span
+                  aria-hidden="true"
+                  className={`absolute inset-0 rounded-full ${
+                    storyJustPublished ? 'mrdn-story-ring-sweep' : 'mrdn-story-ring-static'
+                  }`}
+                />
+                <span className="relative inline-flex rounded-full bg-white p-[1.5px] dark:bg-[#2B343B]">
+                  <MonogramBadge
+                    name={myDisplayName || 'You'}
+                    initials={myInitials || 'YO'}
+                    tone="amber"
+                    sizeClassName="h-[41px] w-[41px]"
+                    textClassName="text-[11.5px]"
+                  />
+                </span>
+              </span>
+            ) : (
+              <MonogramBadge
+                name={myDisplayName || 'You'}
+                initials={myInitials || 'YO'}
+                tone="amber"
+                sizeClassName="h-11 w-11"
+                textClassName="text-[12px]"
+              />
+            )}
             <StatusIndicator
               status={myStatus}
               size="sm"
               withRing
               ringClassName="ring-2 ring-white dark:ring-[#2B343B]"
-              className="absolute -bottom-0.5 -right-0.5"
+              className="absolute -bottom-0.5 -right-0.5 z-10"
             />
           </span>
           <span className="w-12 truncate text-[10px] font-medium text-[#161E2F] dark:text-[#F2F0EC]">
-            You
+            {hasActiveStory ? 'Your story' : 'You'}
           </span>
         </button>
 

@@ -220,6 +220,18 @@ export function StoryViewerModal({
             </div>
 
             <div className="flex items-center gap-1.5">
+              {activeSlide.mediaUrl && (
+                <a
+                  href={activeSlide.mediaUrl}
+                  download={`meridian-story-${activeSlide.id}.${activeSlide.mediaType === 'video' ? 'webm' : 'jpg'}`}
+                  aria-label="Save story to device"
+                  title="Save story"
+                  onClick={(e) => e.stopPropagation()}
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-white/20 bg-black/45 text-[#F2F0EC] backdrop-blur-md transition-colors hover:bg-black/65"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                </a>
+              )}
               {story.isMe && onDeleteSlide && (
                 <button
                   type="button"

@@ -614,7 +614,39 @@ export function MeridianAppShell({
   const presenceMeta = getPresenceMeta(presenceStatus);
 
   // Conversations & real-time state
-  const [stories, setStories] = useState<StoryUser[]>(INITIAL_STORIES);
+  const [stories, setStories] = useState<StoryUser[]>(() => {
+    try {
+      if (typeof window === 'undefined' || !window.localStorage) return INITIAL_STORIES;
+      const raw = window.localStorage.getItem('meridian_active_stories_v1');
+      if (!raw) return INITIAL_STORIES;
+      const parsed = JSON.parse(raw) as StoryUser[];
+      if (!Array.isArray(parsed)) return INITIAL_STORIES;
+      const cutoff = Date.now() - 24 * 60 * 60 * 1000;
+      return parsed
+        .map((s) => ({
+          ...s,
+          slides: Array.isArray(s.slides)
+            ? s.slides.filter((sl) => {
+                const ts = Date.parse(sl.timestamp);
+                return Number.isNaN(ts) || ts >= cutoff;
+              })
+            : [],
+        }))
+        .filter((s) => s.slides.length > 0);
+    } catch {
+      return INITIAL_STORIES;
+    }
+  });
+  const [storyJustPublished, setStoryJustPublished] = useState(false);
+
+  useEffect(() => {
+    try {
+      if (typeof window === 'undefined' || !window.localStorage) return;
+      window.localStorage.setItem('meridian_active_stories_v1', JSON.stringify(stories));
+    } catch {
+      // Ignore storage quota errors cleanly
+    }
+  }, [stories]);
   const [conversations, setConversations] = useState<ConversationItem[]>(INITIAL_CONVERSATIONS);
   const [activeConvId, setActiveConvId] = useState('');
   const [messagesByConv, setMessagesByConv] = useState<Record<string, DirectMessage[]>>({});
@@ -2131,24 +2163,52 @@ export function MeridianAppShell({
         id: `me-slide-${Date.now()}`,
         mediaType: result.mediaType,
         mediaUrl: result.dataUrl,
-        gradient: 'linear-gradient(145deg, #3b2a1e 0%, #1c202a 58%, #f59e0b 145%)',
+        gradient: 'linear-gradient(145deg, #2B343B 0%, #1B1E23 58%, #525E66 145%)',
         initials: profile.initials,
         caption: result.caption,
         filter: result.filter,
         timestamp: nowISO(),
       };
-      setStories((prev) =>
-        prev.map((s) =>
-          s.isMe
-            ? {
-                ...s,
-                viewed: false,
-                slides: [...s.slides, newSlide],
-              }
-            : s
-        )
-      );
-      showToast(result.saveToHighlights ? 'Saved to Room Highlights' : 'Posted 24h merisnap');
+      setStories((prev) => {
+        const hasMe = prev.some((s) => s.isMe);
+        if (hasMe) {
+          return prev.map((s) =>
+            s.isMe
+              ? {
+                  ...s,
+                  viewed: false,
+                  slides: [...s.slides, newSlide],
+                }
+              : s
+          );
+        }
+        return [
+          {
+            id: 'me-story',
+            name: profile.displayName || profile.name || 'You',
+            initials: profile.initials || 'YO',
+            tone: profile.tone,
+            cardGradient: 'linear-gradient(145deg, #2B343B 0%, #1B1E23 58%, #525E66 145%)',
+            isMe: true,
+            viewed: false,
+            slides: [newSlide],
+          },
+          ...prev,
+        ];
+      });
+      try {
+        if (typeof window !== 'undefined' && window.localStorage) {
+          const rawArchive = window.localStorage.getItem('meridian_story_archive_v1');
+          const archive = rawArchive ? (JSON.parse(rawArchive) as unknown[]) : [];
+          const nextArchive = [newSlide, ...(Array.isArray(archive) ? archive : [])].slice(0, 20);
+          window.localStorage.setItem('meridian_story_archive_v1', JSON.stringify(nextArchive));
+        }
+      } catch {
+        // Ignore storage limits
+      }
+      setStoryJustPublished(true);
+      window.setTimeout(() => setStoryJustPublished(false), 2200);
+      showToast('Story published · Saved to archive');
     } else {
       appendOutgoingMessage(
         activeConversation.id,
@@ -2918,15 +2978,25 @@ export function MeridianAppShell({
                 />
               </div>
 
-              {/* #3 Active Now Strip + Story Camera Entry */}
+              {/* #3 Active Now Strip + Story Camera & Publish Ring */}
               <ActiveNowStrip
                 conversations={conversations}
                 myDisplayName={profile.displayName || profile.name}
                 myInitials={profile.initials}
                 myStatus={presenceStatus}
+                hasActiveStory={stories.some((s) => s.isMe && s.slides.length > 0)}
+                storyJustPublished={storyJustPublished}
                 onSelectConversation={(id) => handleSelectConversation(id)}
                 onJoinLounge={() => {
                   setCameraTarget('story');
+                }}
+                onTapMyBubble={() => {
+                  const myStory = stories.find((s) => s.isMe && s.slides.length > 0);
+                  if (myStory) {
+                    setActiveStoryId(myStory.id);
+                  } else {
+                    setCameraTarget('story');
+                  }
                 }}
               />
 
