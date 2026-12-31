@@ -1,3 +1,4 @@
+import { updateUserNowPlaying } from '../lib/firebase-data';
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -559,6 +560,8 @@ export function MeridianAppShell({
               artist: liveSpotify.track.artist,
               albumArt: liveSpotify.track.albumArt ?? null,
               isPlaying: liveSpotify.isPlaying,
+              progressMs: liveSpotify.track.progressMs,
+              durationMs: liveSpotify.track.durationMs,
               trackUrl: liveSpotify.track.trackUrl,
             }
           : null,

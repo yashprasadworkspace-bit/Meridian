@@ -71,6 +71,14 @@ export function readStoredSpotifyState(): SpotifyConnectionState {
                 ? parsed.currentTrack.albumArt.trim()
                 : null,
             isPlaying: true,
+            progressMs:
+              typeof parsed.currentTrack.progressMs === 'number'
+                ? parsed.currentTrack.progressMs
+                : undefined,
+            durationMs:
+              typeof parsed.currentTrack.durationMs === 'number'
+                ? parsed.currentTrack.durationMs
+                : undefined,
             trackUrl:
               typeof parsed.currentTrack.trackUrl === 'string'
                 ? parsed.currentTrack.trackUrl
