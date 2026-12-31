@@ -212,7 +212,7 @@ export async function startSpotifyAuthorization(): Promise<void> {
 
   if (Capacitor.isNativePlatform()) {
     try {
-      await Browser.open({ url: authUrl.toString(), toolbarColor: '#1B1E23' });
+      await Browser.open({ url: authUrl.toString() });
     } catch (error) {
       await removeStoredValue(PENDING_STORAGE_KEY);
       throw error;
