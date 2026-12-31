@@ -95,17 +95,29 @@ export function SpecialMessageCard({
   messageId,
   footer,
   onHugBack,
+  syncedPaidSlots,
+  syncedRsvp,
+  syncedRsvpCount,
+  onTogglePaid,
+  onToggleRsvp,
 }: {
   parsed: ParsedSpecialMessage;
   messageId: string;
   footer: React.ReactNode;
   onHugBack?: () => void;
+  syncedPaidSlots?: number[];
+  syncedRsvp?: boolean;
+  syncedRsvpCount?: number;
+  onTogglePaid?: (slotIndex: number) => void;
+  onToggleRsvp?: () => void;
 }) {
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [opened, setOpened] = useState(false);
   const [hugged, setHugged] = useState(false);
-  const [rsvp, setRsvp] = useState(false);
-  const [paidSlots, setPaidSlots] = useState<number[]>([]);
+  const [localRsvp, setLocalRsvp] = useState(false);
+  const [localPaidSlots, setLocalPaidSlots] = useState<number[]>([]);
+  const paidSlots = syncedPaidSlots ?? localPaidSlots;
+  const rsvp = syncedRsvp ?? localRsvp;
 
   useEffect(() => {
     if (parsed.kind !== 'capsule' && parsed.kind !== 'event') return;
@@ -214,9 +226,10 @@ export function SpecialMessageCard({
     const paidPct = Math.round((paidSlots.length / parsed.peopleCount) * 100);
     const toggleSlot = (slot: number) => {
       triggerHaptic(8);
-      setPaidSlots((prev) =>
+      setLocalPaidSlots((prev) =>
         prev.includes(slot) ? prev.filter((s) => s !== slot) : [...prev, slot]
       );
+      onTogglePaid?.(slot);
     };
     return (
       <div className="w-[258px] max-w-full rounded-2xl border border-[#161E2F]/15 bg-white/90 p-3.5 text-left text-[#161E2F] shadow-[0_6px_18px_rgba(22,30,47,0.12)] dark:border-[#B6B0A4]/35 dark:bg-[#1B1E23] dark:text-[#F2F0EC]">
@@ -291,7 +304,8 @@ export function SpecialMessageCard({
           type="button"
           onClick={() => {
             triggerHaptic(10);
-            setRsvp((prev) => !prev);
+            setLocalRsvp((prev) => !prev);
+            onToggleRsvp?.();
           }}
           className={`mt-2.5 inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-xl text-[12px] font-semibold transition-transform active:scale-[0.96] ${
             rsvp
@@ -300,7 +314,11 @@ export function SpecialMessageCard({
           }`}
         >
           {rsvp ? <Check className="h-3.5 w-3.5" /> : <Users className="h-3.5 w-3.5" />}
-          <span>{rsvp ? "You're In!" : "I'm In! (RSVP)"}</span>
+          <span>
+            {rsvp
+              ? `You're In!${syncedRsvpCount && syncedRsvpCount > 0 ? ` (${syncedRsvpCount})` : ''}`
+              : `I'm In! (RSVP)${syncedRsvpCount && syncedRsvpCount > 0 ? ` · ${syncedRsvpCount}` : ''}`}
+          </span>
         </button>
         {footer}
       </div>

@@ -48,7 +48,8 @@ service cloud.firestore {
           && request.resource.data.createdAt == request.time
           && request.resource.data.reactions is list;
         allow update: if conversationMember(conversationId)
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions']);
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['reactions', 'pollVotes', 'splitPaid', 'rsvps']);
         allow delete: if false;
       }
 
@@ -64,6 +65,22 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['position']);
         allow delete: if conversationMember(conversationId);
       }
+    }
+
+    match /posts/{postId} {
+      allow read: if signedIn()
+        && (resource.data.audience == 'public' || resource.data.authorId == request.auth.uid);
+      allow create: if signedIn()
+        && request.resource.data.authorId == request.auth.uid
+        && request.resource.data.audience in ['public', 'close', 'private']
+        && request.resource.data.caption is string;
+      allow update: if signedIn()
+        && (
+          resource.data.authorId == request.auth.uid
+          || request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['likes', 'likedBy', 'reactions', 'comments'])
+        );
+      allow delete: if signedIn() && resource.data.authorId == request.auth.uid;
     }
   }
 }

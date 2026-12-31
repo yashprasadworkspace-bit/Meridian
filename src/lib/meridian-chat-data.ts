@@ -131,6 +131,12 @@ export interface DirectMessage {
   deliveryState?: 'sending' | 'sent' | 'seen' | 'failed';
   /** Client-generated key used to reconcile optimistic messages with Firestore snapshots. */
   clientTempId?: string;
+  /** Real-time synced poll votes: userId -> optionIndex. */
+  pollVotes?: Record<string, number>;
+  /** Real-time synced Split Bill paid slot indices. */
+  splitPaid?: number[];
+  /** Real-time synced Event Countdown RSVP user IDs. */
+  rsvps?: string[];
 }
 
 export interface ConversationItem {

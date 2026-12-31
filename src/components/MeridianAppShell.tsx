@@ -137,6 +137,9 @@ import {
   subscribeToConversations,
   subscribeToMessages,
   subscribeToQueue,
+  toggleMessagePollVote,
+  toggleMessageRsvp,
+  toggleMessageSplitPaid,
 } from '@/src/lib/firebase-data';
 import { resolveEffectiveTheme, type ThemePreference } from '@/src/lib/theme';
 import {
@@ -3252,6 +3255,7 @@ export function MeridianAppShell({
 
               {/* Instagram-style Daily Posts, Video Clips, Hobbies & Accent Theme Studio */}
               <MeridianMomentsHub
+                currentUserId={currentUserId}
                 myDisplayName={profile.displayName || profile.name}
                 myHandle={profile.handle}
                 onNotify={showToast}
@@ -4650,6 +4654,19 @@ export function MeridianAppShell({
                                       <SpecialMessageCard
                                         parsed={specialMsg}
                                         messageId={msg.id}
+                                        syncedPaidSlots={msg.splitPaid}
+                                        syncedRsvp={msg.rsvps ? msg.rsvps.includes(currentUserId) : undefined}
+                                        syncedRsvpCount={msg.rsvps?.length}
+                                        onTogglePaid={(slot) => {
+                                          if (currentUserId && activeConversation.id && !msg.id.startsWith('tmp-')) {
+                                            void toggleMessageSplitPaid(activeConversation.id, msg.id, slot).catch(() => {});
+                                          }
+                                        }}
+                                        onToggleRsvp={() => {
+                                          if (currentUserId && activeConversation.id && !msg.id.startsWith('tmp-')) {
+                                            void toggleMessageRsvp(activeConversation.id, msg.id, currentUserId).catch(() => {});
+                                          }
+                                        }}
                                         onHugBack={() => handleToggleReaction(msg.id, '❤️')}
                                         footer={
                                           <span className="mt-2 flex items-center justify-end gap-1 text-[10px] tabular-nums opacity-70">
@@ -4670,7 +4687,13 @@ export function MeridianAppShell({
                                     const parts = msg.text.replace(/^\[POLL\]\s*/i, '').split('|').map((p) => p.trim()).filter(Boolean);
                                     const q = parts[0] || 'Quick Poll';
                                     const opts = parts.slice(1);
-                                    const myVoteIdx = pollVotes[msg.id];
+                                    const serverVotes = msg.pollVotes ?? {};
+                                    const mergedVotes =
+                                      typeof pollVotes[msg.id] === 'number'
+                                        ? { ...serverVotes, [currentUserId]: pollVotes[msg.id] }
+                                        : serverVotes;
+                                    const totalVotes = Object.keys(mergedVotes).length;
+                                    const myVoteIdx = mergedVotes[currentUserId];
                                     const hasVoted = typeof myVoteIdx === 'number';
                                     return (
                                       <div className="w-[248px] max-w-full rounded-2xl border border-[#161E2F]/15 bg-white/85 p-3.5 text-left text-[#161E2F] shadow-[0_6px_18px_rgba(22,30,47,0.12)] backdrop-blur-xl dark:border-[#B6B0A4]/30 dark:bg-[#1B1E23] dark:text-[#F2F0EC]">
@@ -4680,7 +4703,7 @@ export function MeridianAppShell({
                                             Quick Poll
                                           </span>
                                           <span className="font-mono text-[10px] text-[#384358] dark:text-[#B6B0A4]">
-                                            {hasVoted ? '1 vote' : 'Tap to vote'}
+                                            {totalVotes > 0 ? `${totalVotes} vote${totalVotes === 1 ? '' : 's'}` : 'Tap to vote'}
                                           </span>
                                         </div>
                                         <p className="text-[13px] font-semibold leading-snug text-[#161E2F] dark:text-[#F2F0EC]">
@@ -4689,7 +4712,8 @@ export function MeridianAppShell({
                                         <div className="mt-2.5 space-y-1.5">
                                           {opts.map((opt, idx) => {
                                             const picked = myVoteIdx === idx;
-                                            const pct = picked ? 100 : 0;
+                                            const optVotes = Object.values(mergedVotes).filter((v) => v === idx).length;
+                                            const pct = totalVotes > 0 ? Math.round((optVotes / totalVotes) * 100) : 0;
                                             return (
                                               <button
                                                 key={`${opt}-${idx}`}
@@ -4697,6 +4721,9 @@ export function MeridianAppShell({
                                                 onClick={() => {
                                                   triggerHaptic(8);
                                                   setPollVotes((prev) => ({ ...prev, [msg.id]: idx }));
+                                                  if (currentUserId && activeConversation.id && !msg.id.startsWith('tmp-')) {
+                                                    void toggleMessagePollVote(activeConversation.id, msg.id, currentUserId, idx).catch(() => {});
+                                                  }
                                                 }}
                                                 className={`relative w-full overflow-hidden rounded-xl border px-3 py-2 text-left text-[12px] font-medium transition-colors ${
                                                   picked
@@ -5207,6 +5234,19 @@ export function MeridianAppShell({
                                         <SpecialMessageCard
                                           parsed={specialMsg}
                                           messageId={msg.id}
+                                          syncedPaidSlots={msg.splitPaid}
+                                          syncedRsvp={msg.rsvps ? msg.rsvps.includes(currentUserId) : undefined}
+                                          syncedRsvpCount={msg.rsvps?.length}
+                                          onTogglePaid={(slot) => {
+                                            if (currentUserId && activeConversation.id && !msg.id.startsWith('tmp-')) {
+                                              void toggleMessageSplitPaid(activeConversation.id, msg.id, slot).catch(() => {});
+                                            }
+                                          }}
+                                          onToggleRsvp={() => {
+                                            if (currentUserId && activeConversation.id && !msg.id.startsWith('tmp-')) {
+                                              void toggleMessageRsvp(activeConversation.id, msg.id, currentUserId).catch(() => {});
+                                            }
+                                          }}
                                           onHugBack={() => handleToggleReaction(msg.id, '❤️')}
                                           footer={
                                             <span className="mt-2 flex items-center justify-end gap-1 text-[10px] tabular-nums opacity-65">

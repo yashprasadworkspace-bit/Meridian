@@ -26,6 +26,12 @@ import {
   X,
 } from 'lucide-react';
 import { MonogramBadge, getMonogramInitials } from '@/src/components/MonogramBadge';
+import {
+  createFeedPost,
+  deleteFeedPost,
+  patchFeedPost,
+  subscribeToFeedPosts,
+} from '@/src/lib/firebase-data';
 import { formatExactTime, nowISO } from '@/src/lib/date';
 import { triggerHaptic } from '@/src/lib/meridian-chat-data';
 
@@ -256,15 +262,18 @@ function applyAccentPreset(preset: AppThemePreset): void {
 }
 
 export function MeridianMomentsHub({
+  currentUserId,
   myDisplayName,
   myHandle,
   onNotify,
 }: {
+  currentUserId?: string;
   myDisplayName: string;
   myHandle: string;
   onNotify: (msg: string) => void;
 }) {
   const [posts, setPosts] = useState<DailyMomentPost[]>(() => readStoredPosts());
+  const [syncMode, setSyncMode] = useState<'live' | 'local'>('local');
   const [filter, setFilter] = useState<'all' | 'public' | 'private' | 'clips' | 'saved'>('all');
   const [composerOpen, setComposerOpen] = useState(false);
   const [hobbiesOpen, setHobbiesOpen] = useState(false);
@@ -298,6 +307,46 @@ export function MeridianMomentsHub({
   useEffect(() => {
     persistPosts(posts);
   }, [posts]);
+
+  useEffect(() => {
+    if (!currentUserId) {
+      setSyncMode('local');
+      return;
+    }
+    return subscribeToFeedPosts(
+      currentUserId,
+      (remotePosts) => {
+        setPosts((local) => {
+          const remoteIds = new Set(remotePosts.map((rp) => rp.id));
+          const savedMap = new Map(local.map((lp) => [lp.id, lp.saved]));
+          const mappedRemote: DailyMomentPost[] = remotePosts.map((rp) => ({
+            id: rp.id,
+            authorName: rp.authorName,
+            authorHandle: rp.authorHandle,
+            mediaType: rp.mediaType,
+            mediaUrl: rp.mediaUrl,
+            caption: rp.caption,
+            hobbyTag: rp.hobbyTag,
+            location: rp.location,
+            audience: rp.audience,
+            songTag: rp.songTag,
+            filterId: rp.filterId,
+            pinned: rp.pinned,
+            likes: rp.likes,
+            likedByMe: rp.likedBy.includes(currentUserId),
+            saved: savedMap.get(rp.id) ?? false,
+            reactions: rp.reactions,
+            comments: rp.comments,
+            timestamp: rp.timestamp,
+            gradientClass: rp.gradientClass,
+          }));
+          const localOnly = local.filter((lp) => !remoteIds.has(lp.id));
+          return [...mappedRemote, ...localOnly];
+        });
+      },
+      (status) => setSyncMode(status)
+    );
+  }, [currentUserId]);
 
   useEffect(() => {
     applyAccentPreset(activePreset);
@@ -389,6 +438,39 @@ export function MeridianMomentsHub({
     };
     triggerHaptic(10);
     setPosts((prev) => [newPost, ...prev]);
+    if (currentUserId && syncMode === 'live') {
+      const safeMediaUrl =
+        newPost.mediaUrl && !newPost.mediaUrl.startsWith('blob:') && newPost.mediaUrl.length < 300_000
+          ? newPost.mediaUrl
+          : undefined;
+      void createFeedPost({
+        authorId: currentUserId,
+        authorName: newPost.authorName,
+        authorHandle: newPost.authorHandle,
+        mediaType: safeMediaUrl ? newPost.mediaType : 'card',
+        ...(safeMediaUrl ? { mediaUrl: safeMediaUrl } : {}),
+        caption: newPost.caption,
+        hobbyTag: newPost.hobbyTag,
+        ...(newPost.location ? { location: newPost.location } : {}),
+        audience: newPost.audience,
+        ...(newPost.songTag ? { songTag: newPost.songTag } : {}),
+        filterId: newPost.filterId,
+        pinned: false,
+        likes: 0,
+        likedBy: [],
+        reactions: {},
+        comments: [],
+        gradientClass: newPost.gradientClass,
+      })
+        .then((remoteId) => {
+          setPosts((prev) =>
+            prev.map((p) => (p.id === newPost.id ? { ...p, id: remoteId } : p))
+          );
+        })
+        .catch(() => {
+          // Keeps post safely in localStorage if remote rule/network unavailable
+        });
+    }
     setCaption('');
     setLocation('');
     setSongTag('');
@@ -409,6 +491,9 @@ export function MeridianMomentsHub({
     setPosts((prev) =>
       prev.map((p) => (p.id === postId ? { ...p, audience: nextAudience } : p))
     );
+    if (currentUserId && syncMode === 'live' && !postId.startsWith('post-')) {
+      void patchFeedPost(postId, { audience: nextAudience }).catch(() => {});
+    }
     onNotify(`Visibility: ${getAudienceMeta(nextAudience).label}`);
   };
 
@@ -420,6 +505,9 @@ export function MeridianMomentsHub({
     setPosts((prev) =>
       prev.map((p) => (p.id === postId ? { ...p, pinned: nextPinned } : p))
     );
+    if (currentUserId && syncMode === 'live' && !postId.startsWith('post-')) {
+      void patchFeedPost(postId, { pinned: nextPinned }).catch(() => {});
+    }
     onNotify(nextPinned ? 'Pinned to top' : 'Unpinned post');
   };
 
@@ -490,6 +578,9 @@ export function MeridianMomentsHub({
   const handleDeletePost = (postId: string) => {
     triggerHaptic(8);
     setPosts((prev) => prev.filter((p) => p.id !== postId));
+    if (currentUserId && syncMode === 'live' && !postId.startsWith('post-')) {
+      void deleteFeedPost(postId).catch(() => {});
+    }
     onNotify('Post removed');
   };
 
@@ -633,9 +724,30 @@ export function MeridianMomentsHub({
       {/* 4. Daily Life Posts & Short Video Clips Feed */}
       <div className="space-y-2.5">
         <div className="flex items-center justify-between gap-2">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#384358] dark:text-[#B6B0A4]">
-            Daily Posts &amp; Clips
-          </p>
+          <div className="flex items-center gap-2">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#384358] dark:text-[#B6B0A4]">
+              Daily Posts &amp; Clips
+            </p>
+            <span
+              title={
+                syncMode === 'live'
+                  ? 'Synced live with Firestore'
+                  : 'Saved on this device (deploy updated firestore.rules for cross-device sync)'
+              }
+              className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase ${
+                syncMode === 'live'
+                  ? 'bg-[#059669]/15 text-[#059669] dark:bg-[#10B981]/18 dark:text-[#10B981]'
+                  : 'bg-[#161E2F]/[0.07] text-[#384358] dark:bg-[#2B343B] dark:text-[#B6B0A4]'
+              }`}
+            >
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  syncMode === 'live' ? 'animate-pulse bg-[#10B981]' : 'bg-[#B6B0A4]'
+                }`}
+              />
+              {syncMode === 'live' ? 'Live' : 'Local'}
+            </span>
+          </div>
           <button
             type="button"
             onClick={() => setComposerOpen(true)}

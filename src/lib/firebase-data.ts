@@ -14,6 +14,7 @@ import {
   runTransaction,
   serverTimestamp,
   setDoc,
+  updateDoc,
   where,
   writeBatch,
   type DocumentData,
@@ -184,6 +185,16 @@ function messageFromSnapshot(
         : undefined,
     isAiCoHost,
     aiPrompt: typeof data.aiPrompt === 'string' ? data.aiPrompt : undefined,
+    pollVotes:
+      data.pollVotes && typeof data.pollVotes === 'object'
+        ? (data.pollVotes as Record<string, number>)
+        : undefined,
+    splitPaid: Array.isArray(data.splitPaid)
+      ? data.splitPaid.filter((n): n is number => typeof n === 'number')
+      : undefined,
+    rsvps: Array.isArray(data.rsvps)
+      ? data.rsvps.filter((s): s is string => typeof s === 'string')
+      : undefined,
   };
 }
 
@@ -457,6 +468,196 @@ export async function toggleConversationReaction(
     else reactions.push({ emoji, userId });
     transaction.update(messageRef, { reactions });
   });
+}
+
+export async function toggleMessagePollVote(
+  conversationId: string,
+  messageId: string,
+  userId: string,
+  optionIndex: number
+): Promise<void> {
+  const messageRef = doc(db, 'conversations', conversationId, 'messages', messageId);
+  await runTransaction(db, async (transaction) => {
+    const snap = await transaction.get(messageRef);
+    if (!snap.exists()) return;
+    const raw = snap.data().pollVotes;
+    const next: Record<string, number> =
+      raw && typeof raw === 'object' ? { ...(raw as Record<string, number>) } : {};
+    next[userId] = optionIndex;
+    transaction.update(messageRef, { pollVotes: next });
+  });
+}
+
+export async function toggleMessageSplitPaid(
+  conversationId: string,
+  messageId: string,
+  slotIndex: number
+): Promise<void> {
+  const messageRef = doc(db, 'conversations', conversationId, 'messages', messageId);
+  await runTransaction(db, async (transaction) => {
+    const snap = await transaction.get(messageRef);
+    if (!snap.exists()) return;
+    const raw = snap.data().splitPaid;
+    const current: number[] = Array.isArray(raw)
+      ? raw.filter((n): n is number => typeof n === 'number')
+      : [];
+    const next = current.includes(slotIndex)
+      ? current.filter((n) => n !== slotIndex)
+      : [...current, slotIndex];
+    transaction.update(messageRef, { splitPaid: next });
+  });
+}
+
+export async function toggleMessageRsvp(
+  conversationId: string,
+  messageId: string,
+  userId: string
+): Promise<void> {
+  const messageRef = doc(db, 'conversations', conversationId, 'messages', messageId);
+  await runTransaction(db, async (transaction) => {
+    const snap = await transaction.get(messageRef);
+    if (!snap.exists()) return;
+    const raw = snap.data().rsvps;
+    const current: string[] = Array.isArray(raw)
+      ? raw.filter((s): s is string => typeof s === 'string')
+      : [];
+    const next = current.includes(userId)
+      ? current.filter((s) => s !== userId)
+      : [...current, userId];
+    transaction.update(messageRef, { rsvps: next });
+  });
+}
+
+export interface RemotePostDocument {
+  id: string;
+  authorId: string;
+  authorName: string;
+  authorHandle: string;
+  mediaType: 'image' | 'video' | 'card';
+  mediaUrl?: string;
+  caption: string;
+  hobbyTag: string;
+  location?: string;
+  audience: 'public' | 'close' | 'private';
+  songTag?: string;
+  filterId?: string;
+  pinned?: boolean;
+  likes: number;
+  likedBy: string[];
+  reactions: Record<string, number>;
+  comments: { id: string; author: string; text: string; timestamp: string }[];
+  timestamp: string;
+  gradientClass: string;
+}
+
+export function subscribeToFeedPosts(
+  currentUserId: string,
+  onData: (posts: RemotePostDocument[]) => void,
+  onStatus: (status: 'live' | 'local') => void
+): Unsubscribe {
+  if (!currentUserId) {
+    onStatus('local');
+    return () => {};
+  }
+
+  let publicDocs: RemotePostDocument[] = [];
+  let ownDocs: RemotePostDocument[] = [];
+  let failed = false;
+
+  const mapDoc = (d: QueryDocumentSnapshot<DocumentData>): RemotePostDocument => {
+    const data = d.data({ serverTimestamps: 'estimate' });
+    return {
+      id: d.id,
+      authorId: typeof data.authorId === 'string' ? data.authorId : '',
+      authorName: typeof data.authorName === 'string' ? data.authorName : 'Member',
+      authorHandle: typeof data.authorHandle === 'string' ? data.authorHandle : '',
+      mediaType: data.mediaType === 'image' || data.mediaType === 'video' ? data.mediaType : 'card',
+      mediaUrl: typeof data.mediaUrl === 'string' ? data.mediaUrl : undefined,
+      caption: typeof data.caption === 'string' ? data.caption : '',
+      hobbyTag: typeof data.hobbyTag === 'string' ? data.hobbyTag : 'Daily Life',
+      location: typeof data.location === 'string' ? data.location : undefined,
+      audience:
+        data.audience === 'private' || data.audience === 'close' ? data.audience : 'public',
+      songTag: typeof data.songTag === 'string' ? data.songTag : undefined,
+      filterId: typeof data.filterId === 'string' ? data.filterId : 'normal',
+      pinned: data.pinned === true,
+      likes: typeof data.likes === 'number' ? data.likes : 0,
+      likedBy: Array.isArray(data.likedBy)
+        ? data.likedBy.filter((s): s is string => typeof s === 'string')
+        : [],
+      reactions:
+        data.reactions && typeof data.reactions === 'object'
+          ? (data.reactions as Record<string, number>)
+          : {},
+      comments: Array.isArray(data.comments) ? data.comments : [],
+      timestamp: timestampToIso(data.createdAt) || (typeof data.timestamp === 'string' ? data.timestamp : ''),
+      gradientClass:
+        typeof data.gradientClass === 'string'
+          ? data.gradientClass
+          : 'from-[#2B343B] via-[#1B1E23] to-[#525E66]',
+    };
+  };
+
+  const emit = () => {
+    if (failed) return;
+    const byId = new Map<string, RemotePostDocument>();
+    for (const p of [...publicDocs, ...ownDocs]) byId.set(p.id, p);
+    const merged = [...byId.values()].sort(
+      (a, b) => (Date.parse(b.timestamp) || 0) - (Date.parse(a.timestamp) || 0)
+    );
+    onStatus('live');
+    onData(merged);
+  };
+
+  const unsubPublic = onSnapshot(
+    query(collection(db, 'posts'), where('audience', '==', 'public'), limit(40)),
+    (snap) => {
+      publicDocs = snap.docs.map(mapDoc);
+      emit();
+    },
+    () => {
+      failed = true;
+      onStatus('local');
+    }
+  );
+
+  const unsubOwn = onSnapshot(
+    query(collection(db, 'posts'), where('authorId', '==', currentUserId), limit(40)),
+    (snap) => {
+      ownDocs = snap.docs.map(mapDoc);
+      emit();
+    },
+    () => {
+      failed = true;
+      onStatus('local');
+    }
+  );
+
+  return () => {
+    unsubPublic();
+    unsubOwn();
+  };
+}
+
+export async function createFeedPost(
+  post: Omit<RemotePostDocument, 'id' | 'timestamp'>
+): Promise<string> {
+  const refDoc = await addDoc(collection(db, 'posts'), {
+    ...post,
+    createdAt: serverTimestamp(),
+  });
+  return refDoc.id;
+}
+
+export async function patchFeedPost(
+  postId: string,
+  patch: Partial<Pick<RemotePostDocument, 'audience' | 'pinned' | 'likes' | 'likedBy' | 'reactions' | 'comments'>>
+): Promise<void> {
+  await updateDoc(doc(db, 'posts', postId), patch);
+}
+
+export async function deleteFeedPost(postId: string): Promise<void> {
+  await deleteDoc(doc(db, 'posts', postId));
 }
 
 export async function addConversationQueueItem(
