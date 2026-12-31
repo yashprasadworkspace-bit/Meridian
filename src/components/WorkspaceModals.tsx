@@ -839,16 +839,6 @@ export function SettingsModal({
                         Google · Connected
                       </span>
                     </div>
-                    <div className="flex items-center justify-between rounded-xl border border-white/[0.08] bg-white/[0.025] px-3.5 py-2.5">
-                      <span className="text-xs font-medium text-zinc-200">Discord</span>
-                      {/* TODO: wire Supabase Auth linkIdentity({ provider: 'discord' }) */}
-                      <button
-                        type="button"
-                        className="rounded-full border border-white/[0.14] bg-white/[0.06] px-2.5 py-0.5 font-mono text-[10px] text-zinc-200 transition hover:bg-white/[0.12]"
-                      >
-                        Discord · Link
-                      </button>
-                    </div>
                   </div>
                 </div>
               </div>

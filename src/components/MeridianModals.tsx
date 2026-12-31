@@ -24,6 +24,12 @@ import { WatchPlatformBar, type OttPlatform, type WatchPlatform } from './WatchP
 import { YouTubePlayerView } from './YouTubePlayerView';
 import type { WatchVibePreset } from './WelcomeOnboarding';
 import {
+  PROFILE_ACCENT_SWATCHES,
+  PROFILE_BANNER_PRESETS,
+  getBannerPreset,
+} from '@/src/components/FriendsAndActivity';
+import { HOBBY_OPTIONS } from '@/src/components/MeridianMomentsFeed';
+import {
   GlassMediaTile,
   MonogramBadge,
   getMonogramInitials,
@@ -1287,10 +1293,19 @@ export function GamesModal({
 /* Edit Profile Modal (Monogram Badge Tone Picker — Zero Photos)              */
 /* -------------------------------------------------------------------------- */
 
+const PRONOUN_PRESETS = ['he/him', 'she/her', 'they/them'];
+
 export function ProfileSettingsModal({
   displayName,
   handle,
   bio,
+  pronouns = '',
+  location = '',
+  link = '',
+  bannerPreset = 'slate',
+  accentColor = '#B6B0A4',
+  hobbies = [],
+  customNote = '',
   initials,
   tone,
   notificationPref,
@@ -1301,6 +1316,13 @@ export function ProfileSettingsModal({
   displayName: string;
   handle: string;
   bio: string;
+  pronouns?: string;
+  location?: string;
+  link?: string;
+  bannerPreset?: string;
+  accentColor?: string;
+  hobbies?: string[];
+  customNote?: string;
   initials: string;
   tone: MonogramTone;
   notificationPref: NotificationPref;
@@ -1310,6 +1332,13 @@ export function ProfileSettingsModal({
     initials: string;
     tone: MonogramTone;
     bio: string;
+    pronouns: string;
+    location: string;
+    link: string;
+    bannerPreset: string;
+    accentColor: string;
+    hobbies: string[];
+    customNote: string;
     notificationPref: NotificationPref;
   }) => void | Promise<void>;
   onSignOut: () => void;
@@ -1318,6 +1347,13 @@ export function ProfileSettingsModal({
   const [name, setName] = useState(displayName);
   const [profileHandle, setProfileHandle] = useState(handle);
   const [nextBio, setNextBio] = useState(bio);
+  const [nextPronouns, setNextPronouns] = useState(pronouns);
+  const [nextLocation, setNextLocation] = useState(location);
+  const [nextLink, setNextLink] = useState(link);
+  const [nextBanner, setNextBanner] = useState(bannerPreset || 'slate');
+  const [nextAccent, setNextAccent] = useState(accentColor || '#B6B0A4');
+  const [nextHobbies, setNextHobbies] = useState<string[]>(hobbies);
+  const [nextNote, setNextNote] = useState(customNote);
   const [selectedTone, setSelectedTone] = useState<MonogramTone>(tone);
   const [notif, setNotif] = useState<NotificationPref>(notificationPref);
   const [copied, setCopied] = useState(false);
@@ -1333,6 +1369,13 @@ export function ProfileSettingsModal({
   }, [onClose]);
 
   const previewInitials = name.trim() ? getMonogramInitials(name) : initials;
+  const activeBanner = getBannerPreset(nextBanner);
+
+  const toggleHobby = (label: string) => {
+    setNextHobbies((prev) =>
+      prev.includes(label) ? prev.filter((item) => item !== label) : [...prev, label]
+    );
+  };
 
   const handleCopyInvite = async () => {
     try {
@@ -1361,6 +1404,13 @@ export function ProfileSettingsModal({
         initials: getMonogramInitials(resolvedName),
         tone: selectedTone,
         bio: nextBio.trim(),
+        pronouns: nextPronouns.trim(),
+        location: nextLocation.trim(),
+        link: nextLink.trim(),
+        bannerPreset: nextBanner,
+        accentColor: nextAccent,
+        hobbies: nextHobbies,
+        customNote: nextNote.trim(),
         notificationPref: notif,
       });
       onClose();
@@ -1378,176 +1428,351 @@ export function ProfileSettingsModal({
       aria-modal="true"
       aria-label="Edit Profile"
       onClick={onClose}
-      className="mrdn-backdrop-in fixed inset-0 z-50 flex items-center justify-center bg-[#161e2f]/35 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] backdrop-blur-xl dark:bg-[#1B1E23]/78"
+      className="mrdn-backdrop-in fixed inset-0 z-50 flex items-end justify-center bg-[#161e2f]/35 p-0 backdrop-blur-xl dark:bg-[#1B1E23]/82 sm:items-center sm:p-4"
     >
       <form
         onSubmit={(event) => void handleSubmit(event)}
         onClick={(e) => e.stopPropagation()}
-        className="mrdn-modal-in w-full max-w-[400px] space-y-4 rounded-[30px] border border-white/85 bg-white/82 p-6 shadow-[0_28px_80px_rgba(22,30,47,0.18),inset_0_1px_0_rgba(255,255,255,0.95)] backdrop-blur-2xl dark:border-white/[0.10] dark:bg-[#2B343B] dark:shadow-[0_28px_80px_rgba(0,0,0,0.72),inset_0_1px_0_rgba(182,176,164,0.12)]"
+        className="mrdn-modal-in meridian-scroll-subtle max-h-[90dvh] w-full max-w-[410px] overflow-y-auto rounded-t-[30px] border border-white/85 bg-white/95 shadow-[0_28px_80px_rgba(22,30,47,0.18),inset_0_1px_0_rgba(255,255,255,0.95)] backdrop-blur-2xl dark:border-white/[0.10] dark:bg-[#2B343B] dark:shadow-[0_28px_80px_rgba(0,0,0,0.72),inset_0_1px_0_rgba(182,176,164,0.12)] sm:rounded-[30px]"
       >
-        <div className="flex items-center justify-between">
-          <h2
-            style={{ fontFamily: 'var(--font-display)' }}
-            className="text-[18px] font-semibold tracking-tight text-[#161e2f] dark:text-[#F2F0EC]"
-          >
-            Edit Profile
-          </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="flex h-9 w-9 items-center justify-center rounded-full border border-[#161e2f]/[0.08] bg-[#eae8e2] text-[#384358] transition-[transform,background-color,color] hover:bg-[#161e2f]/[0.12] hover:text-[#161e2f] active:scale-[0.96] dark:border-white/[0.08] dark:bg-[#2B343B] dark:text-[#B6B0A4] dark:hover:bg-[#525E66] dark:hover:text-[#F2F0EC]"
-          >
-            <X className="h-4 w-4" />
-          </button>
+        {/* Live Profile Card Preview Banner */}
+        <div
+          className={`relative h-24 w-full bg-gradient-to-br ${activeBanner.gradientClass} px-4 pt-3`}
+        >
+          <div className="flex items-start justify-between">
+            {nextNote.trim() ? (
+              <span className="max-w-[74%] truncate rounded-2xl border border-white/15 bg-[#1B1E23]/75 px-3 py-1 text-[11px] font-medium text-[#F2F0EC] backdrop-blur-md">
+                {nextNote.trim()}
+              </span>
+            ) : (
+              <span className="rounded-full border border-white/15 bg-[#1B1E23]/55 px-2.5 py-0.5 font-mono text-[9.5px] uppercase tracking-wider text-[#F2F0EC]/85">
+                Live Preview
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close"
+              className="flex h-8 w-8 items-center justify-center rounded-full border border-white/20 bg-[#1B1E23]/60 text-[#F2F0EC] transition-transform hover:bg-[#1B1E23]/80 active:scale-[0.95]"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
         </div>
 
-        {/* Live Monogram Badge Tone Picker */}
-        <div className="flex items-center gap-3">
-          <MonogramBadge
-            name={name || displayName}
-            initials={previewInitials}
-            tone={selectedTone}
-            sizeClassName="h-14 w-14"
-            textClassName="text-[16px]"
-            className="ring-2 ring-[#541a2e]/50 dark:ring-[#B6B0A4]/60"
-          />
-          <div className="flex flex-1 flex-wrap items-center gap-2">
-            {MONOGRAM_TONE_CHOICES.map((choice) => (
-              <button
-                key={choice.id}
-                type="button"
-                onClick={() => setSelectedTone(choice.id)}
-                aria-label={`Choose ${choice.label} badge`}
-                title={choice.label}
-                className={`rounded-full transition-transform duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.94] ${
-                  selectedTone === choice.id
-                    ? 'scale-105 ring-2 ring-[#541a2e] ring-offset-2 ring-offset-white dark:ring-[#B6B0A4] dark:ring-offset-[#2B343B]'
-                    : 'opacity-75 hover:opacity-100'
-                }`}
+        <div className="space-y-4 px-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-0 sm:pb-6">
+          <div className="-mt-8 flex items-end justify-between gap-3">
+            <div className="relative inline-flex rounded-full bg-white p-[3px] shadow-lg dark:bg-[#2B343B]">
+              <span
+                style={{ boxShadow: `0 0 0 2.5px ${nextAccent}` }}
+                className="rounded-full"
               >
                 <MonogramBadge
-                  name={choice.label}
+                  name={name || displayName}
                   initials={previewInitials}
-                  tone={choice.id}
-                  sizeClassName="h-9 w-9"
-                  textClassName="text-[10.5px]"
+                  tone={selectedTone}
+                  sizeClassName="h-14 w-14"
+                  textClassName="text-[16px]"
                 />
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="space-y-3">
-          <div>
-            <label className="mb-1.5 block text-[12px] font-medium text-[#384358] dark:text-[#B6B0A4]">Display name</label>
-            <input
-              type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="h-10 w-full rounded-2xl border border-[#161e2f]/[0.08] bg-[#161e2f]/[0.06] px-3.5 text-[14px] text-[#161e2f] outline-none focus:border-[#541a2e]/60 dark:border-white/[0.09] dark:bg-[#2B343B] dark:text-[#F2F0EC] dark:focus:border-[#B6B0A4]/60"
-            />
-          </div>
-
-          <div>
-            <label className="mb-1.5 block text-[12px] font-medium text-[#384358] dark:text-[#B6B0A4]">Handle</label>
-            <input
-              type="text"
-              value={profileHandle}
-              onChange={(e) => setProfileHandle(e.target.value)}
-              placeholder="@yourhandle"
-              className="h-10 w-full rounded-2xl border border-[#161e2f]/[0.08] bg-[#161e2f]/[0.06] px-3.5 text-[14px] text-[#161e2f] outline-none focus:border-[#541a2e]/60 dark:border-white/[0.09] dark:bg-[#2B343B] dark:text-[#F2F0EC] dark:focus:border-[#B6B0A4]/60"
-            />
-          </div>
-
-          <div>
-            <label className="mb-1.5 block text-[12px] font-medium text-[#384358] dark:text-[#B6B0A4]">Bio</label>
-            <input
-              type="text"
-              value={nextBio}
-              onChange={(e) => setNextBio(e.target.value)}
-              className="h-10 w-full rounded-2xl border border-[#161e2f]/[0.08] bg-[#161e2f]/[0.06] px-3.5 text-[14px] text-[#161e2f] outline-none focus:border-[#541a2e]/60 dark:border-white/[0.09] dark:bg-[#2B343B] dark:text-[#F2F0EC] dark:focus:border-[#B6B0A4]/60"
-            />
-          </div>
-
-          <div>
-            <label className="mb-1.5 block text-[12px] font-medium text-[#384358] dark:text-[#B6B0A4]">Notifications</label>
-            <div className="grid grid-cols-3 gap-1 rounded-full border border-[#161e2f]/[0.08] bg-[#161e2f]/[0.07] p-1 dark:border-white/[0.08] dark:bg-[#2B343B]">
-              {(
-                [
-                  { id: 'all', label: 'All' },
-                  { id: 'mentions', label: 'Mentions' },
-                  { id: 'muted', label: 'Muted' },
-                ] as const
-              ).map((opt) => (
+              </span>
+            </div>
+            <div className="flex flex-wrap justify-end gap-1.5">
+              {MONOGRAM_TONE_CHOICES.map((choice) => (
                 <button
-                  key={opt.id}
+                  key={choice.id}
                   type="button"
-                  onClick={() => setNotif(opt.id)}
-                  className={`h-8 shrink-0 whitespace-nowrap rounded-full text-[12px] font-medium transition-[background-color,color] duration-200 ${
-                    notif === opt.id
-                      ? 'bg-[#161e2f] text-white shadow-sm dark:bg-[#B6B0A4] dark:text-[#1B1E23]'
-                      : 'text-[#384358] hover:text-[#161e2f] dark:text-[#B6B0A4] dark:hover:text-[#F2F0EC]'
+                  onClick={() => setSelectedTone(choice.id)}
+                  aria-label={`Choose ${choice.label} badge`}
+                  title={choice.label}
+                  className={`rounded-full transition-transform duration-150 active:scale-[0.94] ${
+                    selectedTone === choice.id
+                      ? 'scale-105 ring-2 ring-[#541a2e] ring-offset-2 ring-offset-white dark:ring-[#B6B0A4] dark:ring-offset-[#2B343B]'
+                      : 'opacity-70 hover:opacity-100'
                   }`}
                 >
-                  {opt.label}
+                  <MonogramBadge
+                    name={choice.label}
+                    initials={previewInitials}
+                    tone={choice.id}
+                    sizeClassName="h-7 w-7"
+                    textClassName="text-[9px]"
+                  />
                 </button>
               ))}
             </div>
           </div>
 
-          <div className="flex items-center justify-between rounded-2xl border border-[#161e2f]/[0.08] bg-[#161e2f]/[0.06] px-3.5 py-2.5 dark:border-white/[0.08] dark:bg-[#2B343B]">
-            <div>
-              <p className="text-[11px] font-medium text-[#384358] dark:text-[#B6B0A4]">Invite Code</p>
-              <p className="font-mono text-[13px] font-semibold tracking-wider text-[#161e2f] dark:text-[#F2F0EC]">
-                {MERIDIAN_INVITE_CODE}
-              </p>
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <label className="mb-1 block text-[11.5px] font-medium text-[#384358] dark:text-[#B6B0A4]">
+                  Display name
+                </label>
+                <input
+                  type="text"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  className="h-10 w-full rounded-2xl border border-[#161e2f]/[0.08] bg-[#161e2f]/[0.06] px-3 text-[13.5px] text-[#161e2f] outline-none focus:border-[#541a2e]/60 dark:border-white/[0.09] dark:bg-[#1B1E23] dark:text-[#F2F0EC] dark:focus:border-[#B6B0A4]/60"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[11.5px] font-medium text-[#384358] dark:text-[#B6B0A4]">
+                  Handle
+                </label>
+                <input
+                  type="text"
+                  value={profileHandle}
+                  onChange={(e) => setProfileHandle(e.target.value)}
+                  placeholder="@yourhandle"
+                  className="h-10 w-full rounded-2xl border border-[#161e2f]/[0.08] bg-[#161e2f]/[0.06] px-3 text-[13.5px] text-[#161e2f] outline-none focus:border-[#541a2e]/60 dark:border-white/[0.09] dark:bg-[#1B1E23] dark:text-[#F2F0EC] dark:focus:border-[#B6B0A4]/60"
+                />
+              </div>
             </div>
+
+            <div>
+              <label className="mb-1 block text-[11.5px] font-medium text-[#384358] dark:text-[#B6B0A4]">
+                Bio
+              </label>
+              <textarea
+                rows={2}
+                maxLength={180}
+                value={nextBio}
+                onChange={(e) => setNextBio(e.target.value)}
+                placeholder="Tell friends what you're into..."
+                className="w-full resize-none rounded-2xl border border-[#161e2f]/[0.08] bg-[#161e2f]/[0.06] px-3 py-2 text-[13px] text-[#161e2f] outline-none focus:border-[#541a2e]/60 dark:border-white/[0.09] dark:bg-[#1B1E23] dark:text-[#F2F0EC] dark:focus:border-[#B6B0A4]/60"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-[11.5px] font-medium text-[#384358] dark:text-[#B6B0A4]">
+                Profile note bubble
+              </label>
+              <input
+                type="text"
+                maxLength={48}
+                value={nextNote}
+                onChange={(e) => setNextNote(e.target.value)}
+                placeholder="Short status shown on your banner..."
+                className="h-9 w-full rounded-2xl border border-[#161e2f]/[0.08] bg-[#161e2f]/[0.06] px-3 text-[12.5px] text-[#161e2f] outline-none focus:border-[#541a2e]/60 dark:border-white/[0.09] dark:bg-[#1B1E23] dark:text-[#F2F0EC] dark:focus:border-[#B6B0A4]/60"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <label className="mb-1 block text-[11.5px] font-medium text-[#384358] dark:text-[#B6B0A4]">
+                  Pronouns
+                </label>
+                <input
+                  type="text"
+                  maxLength={24}
+                  value={nextPronouns}
+                  onChange={(e) => setNextPronouns(e.target.value)}
+                  placeholder="he/him, she/her..."
+                  className="h-9 w-full rounded-2xl border border-[#161e2f]/[0.08] bg-[#161e2f]/[0.06] px-3 text-[12.5px] text-[#161e2f] outline-none focus:border-[#541a2e]/60 dark:border-white/[0.09] dark:bg-[#1B1E23] dark:text-[#F2F0EC] dark:focus:border-[#B6B0A4]/60"
+                />
+                <div className="mt-1 flex flex-wrap gap-1">
+                  {PRONOUN_PRESETS.map((p) => (
+                    <button
+                      key={p}
+                      type="button"
+                      onClick={() => setNextPronouns(p)}
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                        nextPronouns === p
+                          ? 'bg-[#161e2f] text-white dark:bg-[#B6B0A4] dark:text-[#1B1E23]'
+                          : 'bg-[#161e2f]/[0.06] text-[#384358] dark:bg-[#1B1E23] dark:text-[#B6B0A4]'
+                      }`}
+                    >
+                      {p}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <label className="mb-1 block text-[11.5px] font-medium text-[#384358] dark:text-[#B6B0A4]">
+                  Location
+                </label>
+                <input
+                  type="text"
+                  maxLength={40}
+                  value={nextLocation}
+                  onChange={(e) => setNextLocation(e.target.value)}
+                  placeholder="City / Country"
+                  className="h-9 w-full rounded-2xl border border-[#161e2f]/[0.08] bg-[#161e2f]/[0.06] px-3 text-[12.5px] text-[#161e2f] outline-none focus:border-[#541a2e]/60 dark:border-white/[0.09] dark:bg-[#1B1E23] dark:text-[#F2F0EC] dark:focus:border-[#B6B0A4]/60"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-[11.5px] font-medium text-[#384358] dark:text-[#B6B0A4]">
+                Link
+              </label>
+              <input
+                type="text"
+                maxLength={120}
+                value={nextLink}
+                onChange={(e) => setNextLink(e.target.value)}
+                placeholder="https://yoursite.com"
+                className="h-9 w-full rounded-2xl border border-[#161e2f]/[0.08] bg-[#161e2f]/[0.06] px-3 text-[12.5px] text-[#161e2f] outline-none focus:border-[#541a2e]/60 dark:border-white/[0.09] dark:bg-[#1B1E23] dark:text-[#F2F0EC] dark:focus:border-[#B6B0A4]/60"
+              />
+            </div>
+
+            {/* Banner Style Picker */}
+            <div>
+              <label className="mb-1.5 block text-[11.5px] font-medium text-[#384358] dark:text-[#B6B0A4]">
+                Banner style
+              </label>
+              <div className="grid grid-cols-3 gap-1.5">
+                {PROFILE_BANNER_PRESETS.map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => setNextBanner(preset.id)}
+                    className={`h-9 rounded-xl bg-gradient-to-br ${preset.gradientClass} text-[10.5px] font-semibold text-[#F2F0EC] transition-transform active:scale-[0.96] ${
+                      nextBanner === preset.id
+                        ? 'ring-2 ring-[#B6B0A4] ring-offset-2 ring-offset-white dark:ring-offset-[#2B343B]'
+                        : 'opacity-80 hover:opacity-100'
+                    }`}
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Accent Ring Color */}
+            <div>
+              <label className="mb-1.5 block text-[11.5px] font-medium text-[#384358] dark:text-[#B6B0A4]">
+                Profile accent ring
+              </label>
+              <div className="flex flex-wrap items-center gap-2">
+                {PROFILE_ACCENT_SWATCHES.map((swatch) => (
+                  <button
+                    key={swatch.id}
+                    type="button"
+                    onClick={() => setNextAccent(swatch.hex)}
+                    aria-label={swatch.label}
+                    title={swatch.label}
+                    style={{ backgroundColor: swatch.hex }}
+                    className={`h-7 w-7 rounded-full transition-transform active:scale-[0.92] ${
+                      nextAccent === swatch.hex
+                        ? 'scale-110 ring-2 ring-white ring-offset-2 ring-offset-[#2B343B]'
+                        : 'opacity-80 hover:opacity-100'
+                    }`}
+                  />
+                ))}
+              </div>
+            </div>
+
+            {/* Hobbies & Interests */}
+            <div>
+              <label className="mb-1.5 block text-[11.5px] font-medium text-[#384358] dark:text-[#B6B0A4]">
+                Hobbies &amp; interests ({nextHobbies.length})
+              </label>
+              <div className="flex flex-wrap gap-1.5">
+                {HOBBY_OPTIONS.map((hobby) => {
+                  const selected = nextHobbies.includes(hobby.label);
+                  return (
+                    <button
+                      key={hobby.id}
+                      type="button"
+                      onClick={() => toggleHobby(hobby.label)}
+                      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                        selected
+                          ? 'border-[#B6B0A4] bg-[#161e2f] text-white dark:bg-[#B6B0A4] dark:text-[#1B1E23]'
+                          : 'border-[#161e2f]/10 bg-[#161e2f]/[0.04] text-[#384358] dark:border-white/[0.10] dark:bg-[#1B1E23] dark:text-[#B6B0A4]'
+                      }`}
+                    >
+                      <span>{hobby.emoji}</span>
+                      <span>{hobby.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-[11.5px] font-medium text-[#384358] dark:text-[#B6B0A4]">
+                Notifications
+              </label>
+              <div className="grid grid-cols-3 gap-1 rounded-full border border-[#161e2f]/[0.08] bg-[#161e2f]/[0.07] p-1 dark:border-white/[0.08] dark:bg-[#1B1E23]">
+                {(
+                  [
+                    { id: 'all', label: 'All' },
+                    { id: 'mentions', label: 'Mentions' },
+                    { id: 'muted', label: 'Muted' },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setNotif(opt.id)}
+                    className={`h-8 shrink-0 whitespace-nowrap rounded-full text-[12px] font-medium transition-[background-color,color] duration-200 ${
+                      notif === opt.id
+                        ? 'bg-[#161e2f] text-white shadow-sm dark:bg-[#B6B0A4] dark:text-[#1B1E23]'
+                        : 'text-[#384358] hover:text-[#161e2f] dark:text-[#B6B0A4] dark:hover:text-[#F2F0EC]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between rounded-2xl border border-[#161e2f]/[0.08] bg-[#161e2f]/[0.06] px-3.5 py-2.5 dark:border-white/[0.08] dark:bg-[#1B1E23]">
+              <div>
+                <p className="text-[11px] font-medium text-[#384358] dark:text-[#B6B0A4]">
+                  Invite Code
+                </p>
+                <p className="font-mono text-[13px] font-semibold tracking-wider text-[#161e2f] dark:text-[#F2F0EC]">
+                  {MERIDIAN_INVITE_CODE}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleCopyInvite}
+                className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-[#161e2f]/[0.08] bg-white px-3 text-[12px] font-medium text-[#161e2f] transition-[transform,background-color] hover:bg-[#161e2f]/[0.10] active:scale-[0.96] dark:border-white/[0.09] dark:bg-[#2B343B] dark:text-[#F2F0EC] dark:hover:bg-[#525E66]"
+              >
+                {copied ? (
+                  <>
+                    <Check className="h-3.5 w-3.5 text-[#059669] dark:text-[#10B981]" />
+                    <span>Copied</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-3.5 w-3.5" />
+                    <span>Copy</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+
+          {saveError && (
+            <p role="alert" className="text-[12px] font-medium text-red-600 dark:text-red-300">
+              {saveError}
+            </p>
+          )}
+
+          <div className="flex items-center gap-2 pt-1">
             <button
               type="button"
-              onClick={handleCopyInvite}
-              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-[#161e2f]/[0.08] bg-white px-3 text-[12px] font-medium text-[#161e2f] transition-[transform,background-color] hover:bg-[#161e2f]/[0.10] active:scale-[0.96] dark:border-white/[0.09] dark:bg-[#2B343B] dark:text-[#F2F0EC] dark:hover:bg-[#525E66]"
+              onClick={() => {
+                onClose();
+                onSignOut();
+              }}
+              className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-full border border-[#b51a2b]/30 bg-[#b51a2b]/10 px-4 text-[13px] font-medium text-[#b51a2b] transition-[transform,background-color] hover:bg-[#b51a2b]/18 active:scale-[0.96] dark:border-[#F43F5E]/35 dark:bg-[#F43F5E]/12 dark:text-[#F43F5E] dark:hover:bg-[#F43F5E]/22"
             >
-              {copied ? (
-                <>
-                  <Check className="h-3.5 w-3.5 text-[#059669] dark:text-[#10B981]" />
-                  <span>Copied</span>
-                </>
-              ) : (
-                <>
-                  <Copy className="h-3.5 w-3.5" />
-                  <span>Copy</span>
-                </>
-              )}
+              <LogOut className="h-3.5 w-3.5" />
+              <span>Sign Out</span>
+            </button>
+            <button
+              type="submit"
+              disabled={isSaving}
+              className="mrdn-light-sweep h-11 flex-1 rounded-full bg-[#161e2f] text-[14px] font-semibold text-white transition-[transform,background-color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[#242f49] active:scale-[0.97] dark:bg-[#B6B0A4] dark:text-[#1B1E23] dark:hover:bg-[#c7c1b6]"
+            >
+              {isSaving ? 'Saving...' : 'Save Changes'}
             </button>
           </div>
-        </div>
-
-        {saveError && (
-          <p role="alert" className="text-[12px] font-medium text-red-600 dark:text-red-300">
-            {saveError}
-          </p>
-        )}
-
-        <div className="flex items-center gap-2 pt-1">
-          <button
-            type="button"
-            onClick={() => {
-              onClose();
-              onSignOut();
-            }}
-            className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-full border border-[#b51a2b]/30 bg-[#b51a2b]/10 px-4 text-[13px] font-medium text-[#b51a2b] transition-[transform,background-color] hover:bg-[#b51a2b]/18 active:scale-[0.96] dark:border-[#F43F5E]/35 dark:bg-[#F43F5E]/12 dark:text-[#F43F5E] dark:hover:bg-[#F43F5E]/22"
-          >
-            <LogOut className="h-3.5 w-3.5" />
-            <span>Sign Out</span>
-          </button>
-          <button
-            type="submit"
-            disabled={isSaving}
-            className="mrdn-light-sweep h-11 flex-1 rounded-full bg-[#161e2f] text-[14px] font-semibold text-white transition-[transform,background-color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[#242f49] active:scale-[0.97] dark:bg-[#B6B0A4] dark:text-[#1B1E23] dark:hover:bg-[#c7c1b6]"
-          >
-            {isSaving ? 'Saving...' : 'Save Changes'}
-          </button>
         </div>
       </form>
     </div>

@@ -3,19 +3,32 @@
 import React, { useEffect, useState } from 'react';
 import {
   BookOpen,
+  Calendar,
   Check,
   Clock,
+  Copy,
+  ExternalLink,
   Gamepad2,
   Hand,
   Headphones,
+  Link2,
   Loader2,
+  MapPin,
   MessageCircle,
+  Music,
+  Palette,
   Sparkles,
   Tv,
+  UserCheck,
+  UserPlus,
   Users,
   X,
 } from 'lucide-react';
-import { MonogramBadge, getMonogramInitials } from '@/src/components/MonogramBadge';
+import {
+  MonogramBadge,
+  getMonogramInitials,
+  type MonogramTone,
+} from '@/src/components/MonogramBadge';
 import {
   listDirectoryUsers,
   subscribeToFeedPosts,
@@ -26,7 +39,144 @@ import { formatExactTime } from '@/src/lib/date';
 import { triggerHaptic } from '@/src/lib/meridian-chat-data';
 
 /* -------------------------------------------------------------------------- */
-/* Discord-Style Rich Presence Activity Types & Presets                       */
+/* Shared Profile Banner, Accent & Follow Helpers                             */
+/* -------------------------------------------------------------------------- */
+
+export const MERIDIAN_FOLLOWING_KEY = 'meridian_following_uids_v1';
+
+export interface ProfileBannerPreset {
+  id: string;
+  label: string;
+  gradientClass: string;
+}
+
+export const PROFILE_BANNER_PRESETS: ProfileBannerPreset[] = [
+  {
+    id: 'slate',
+    label: 'Slate',
+    gradientClass: 'from-[#2B343B] via-[#525E66] to-[#1B1E23]',
+  },
+  {
+    id: 'obsidian',
+    label: 'Obsidian',
+    gradientClass: 'from-[#1B1E23] via-[#2B343B] to-[#0F1216]',
+  },
+  {
+    id: 'emerald',
+    label: 'Emerald',
+    gradientClass: 'from-[#134E4A] via-[#1B3A38] to-[#1B1E23]',
+  },
+  {
+    id: 'ocean',
+    label: 'Ocean',
+    gradientClass: 'from-[#1E3A5F] via-[#243B53] to-[#1B1E23]',
+  },
+  {
+    id: 'ember',
+    label: 'Ember',
+    gradientClass: 'from-[#541A2E] via-[#3A232B] to-[#1B1E23]',
+  },
+  {
+    id: 'violet',
+    label: 'Violet',
+    gradientClass: 'from-[#3B2E5A] via-[#2B2540] to-[#1B1E23]',
+  },
+];
+
+export const PROFILE_ACCENT_SWATCHES: { id: string; label: string; hex: string }[] = [
+  { id: 'titanium', label: 'Titanium', hex: '#B6B0A4' },
+  { id: 'emerald', label: 'Emerald', hex: '#10B981' },
+  { id: 'sky', label: 'Sky', hex: '#38BDF8' },
+  { id: 'coral', label: 'Coral', hex: '#FFA586' },
+  { id: 'violet', label: 'Violet', hex: '#A78BFA' },
+  { id: 'amber', label: 'Amber', hex: '#FBBF24' },
+];
+
+export function getBannerPreset(presetId?: string): ProfileBannerPreset {
+  return (
+    PROFILE_BANNER_PRESETS.find((p) => p.id === presetId) ?? PROFILE_BANNER_PRESETS[0]
+  );
+}
+
+const VALID_TONES: MonogramTone[] = [
+  'amber',
+  'sapphire',
+  'emerald',
+  'violet',
+  'rose',
+  'slate',
+  'bronze',
+  'ember',
+  'graphite',
+  'copper',
+  'sand',
+  'iron',
+];
+
+export function normalizeProfileTone(tone?: string, fallback: MonogramTone = 'slate'): MonogramTone {
+  return VALID_TONES.includes(tone as MonogramTone) ? (tone as MonogramTone) : fallback;
+}
+
+function readFollowingIds(): string[] {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return [];
+    const raw = window.localStorage.getItem(MERIDIAN_FOLLOWING_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed)
+      ? parsed.filter((id): id is string => typeof id === 'string')
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+function persistFollowingIds(ids: string[]): void {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    window.localStorage.setItem(MERIDIAN_FOLLOWING_KEY, JSON.stringify(ids));
+  } catch {
+    // Ignore storage limits
+  }
+}
+
+function formatMemberSince(createdAt: unknown): string {
+  try {
+    let date: Date | null = null;
+    if (
+      createdAt &&
+      typeof createdAt === 'object' &&
+      'toDate' in createdAt &&
+      typeof (createdAt as { toDate: () => Date }).toDate === 'function'
+    ) {
+      date = (createdAt as { toDate: () => Date }).toDate();
+    } else if (typeof createdAt === 'string' && createdAt) {
+      const parsed = new Date(createdAt);
+      if (!Number.isNaN(parsed.getTime())) date = parsed;
+    }
+    if (!date) return 'Meridian Member';
+    return date.toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
+  } catch {
+    return 'Meridian Member';
+  }
+}
+
+function safeExternalUrl(raw?: string): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const withScheme = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  try {
+    const parsed = new URL(withScheme);
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') return parsed.toString();
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Live Rich Presence Activity Types & Presets                                */
 /* -------------------------------------------------------------------------- */
 
 export type DiscordActivityKind = 'playing' | 'watching' | 'listening' | 'studying' | 'custom';
@@ -122,7 +272,7 @@ function formatElapsed(ms: number): string {
 }
 
 /* -------------------------------------------------------------------------- */
-/* Discord-Style Live Activity Card (With Live Ticking Elapsed Timer)         */
+/* Live Activity Card (With Live Ticking Elapsed Timer)                     */
 /* -------------------------------------------------------------------------- */
 
 export function DiscordActivityCard({
@@ -167,7 +317,7 @@ export function DiscordActivityCard({
               Set Your Live Activity
             </p>
             <p className="truncate text-[11px] text-[#384358] dark:text-[#B6B0A4]">
-              Discord-style status: Playing, Watching, Listening...
+              Live status: Playing, Watching, Listening...
             </p>
           </div>
         </div>
@@ -236,7 +386,7 @@ export function DiscordActivityCard({
 }
 
 /* -------------------------------------------------------------------------- */
-/* Discord-Style Activity Picker Modal                                        */
+/* Live Activity Picker Modal                                                 */
 /* -------------------------------------------------------------------------- */
 
 export function DiscordActivityModal({
@@ -276,7 +426,7 @@ export function DiscordActivityModal({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Set Discord-style activity"
+      aria-label="Set live activity"
       onClick={onClose}
       className="fixed inset-0 z-50 flex items-end justify-center bg-[#1B1E23]/80 p-0 backdrop-blur-sm sm:items-center sm:p-4"
     >
@@ -291,7 +441,7 @@ export function DiscordActivityModal({
               Set Live Activity
             </h3>
             <p className="text-[11.5px] text-[#384358] dark:text-[#B6B0A4]">
-              Discord-style rich presence with live elapsed timer
+              Live rich presence with real-time elapsed timer
             </p>
           </div>
           <button
@@ -359,8 +509,66 @@ export function DiscordActivityModal({
 }
 
 /* -------------------------------------------------------------------------- */
-/* Reusable Friend Profile / Bio Drawer (Stories + Public Posts + Actions)    */
+/* Reusable Friend Profile / Bio Drawer (Banner + Bio + Activity + Posts)     */
 /* -------------------------------------------------------------------------- */
+
+function FriendActivityPreview({ activity }: { activity: DiscordActivityState }) {
+  const [elapsedMs, setElapsedMs] = useState(() =>
+    Math.max(0, Date.now() - activity.startedAtMs)
+  );
+
+  useEffect(() => {
+    setElapsedMs(Math.max(0, Date.now() - activity.startedAtMs));
+    const id = window.setInterval(() => {
+      setElapsedMs(Math.max(0, Date.now() - activity.startedAtMs));
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [activity.startedAtMs]);
+
+  const meta = ACTIVITY_META[activity.kind] ?? ACTIVITY_META.custom;
+  const Icon = meta.icon;
+
+  return (
+    <div className="mb-3 rounded-2xl border border-[#161E2F]/[0.08] bg-[#161E2F]/[0.04] p-3 dark:border-white/[0.10] dark:bg-[#1B1E23]">
+      <div className="mb-1.5 flex items-center justify-between gap-2">
+        <span
+          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider ${meta.badgeClass}`}
+        >
+          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-current" />
+          {meta.verb}
+        </span>
+        <span aria-hidden="true" className="flex h-3.5 items-end gap-[2px]">
+          <span className="mrdn-eq-bar h-2 w-[2px] rounded-full bg-[#10B981]" />
+          <span
+            style={{ animationDelay: '140ms' }}
+            className="mrdn-eq-bar h-3.5 w-[2px] rounded-full bg-[#10B981]"
+          />
+          <span
+            style={{ animationDelay: '280ms' }}
+            className="mrdn-eq-bar h-2.5 w-[2px] rounded-full bg-[#10B981]"
+          />
+        </span>
+      </div>
+      <div className="flex items-center gap-2.5">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-[#161E2F] dark:bg-[#2B343B] dark:text-[#F2F0EC]">
+          <Icon className="h-4 w-4" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[13px] font-bold text-[#161E2F] dark:text-[#F2F0EC]">
+            {activity.title}
+          </p>
+          <p className="flex items-center gap-1.5 truncate text-[10.5px] text-[#384358] dark:text-[#B6B0A4]">
+            {activity.detail && <span className="truncate">{activity.detail}</span>}
+            {activity.detail && <span>·</span>}
+            <span className="shrink-0 font-mono tabular-nums text-[#059669] dark:text-[#10B981]">
+              {formatElapsed(elapsedMs)}
+            </span>
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export function FriendProfileDrawer({
   friend,
@@ -368,6 +576,7 @@ export function FriendProfileDrawer({
   onMessageFriend,
   onChallengeGame,
   onInviteWatch,
+  onFollowChange,
   onNotify,
   onClose,
 }: {
@@ -376,12 +585,21 @@ export function FriendProfileDrawer({
   onMessageFriend: (person: { name: string }) => void;
   onChallengeGame?: () => void;
   onInviteWatch?: () => void;
+  onFollowChange?: (uid: string, following: boolean) => void;
   onNotify: (msg: string) => void;
   onClose: () => void;
 }) {
-  const [friendTab, setFriendTab] = useState<'posts' | 'stories'>('posts');
+  const [friendTab, setFriendTab] = useState<'posts' | 'stories' | 'about'>('posts');
   const [remotePosts, setRemotePosts] = useState<RemotePostDocument[]>([]);
   const [waved, setWaved] = useState(false);
+  const [copiedHandle, setCopiedHandle] = useState(false);
+  const [following, setFollowing] = useState<boolean>(() =>
+    readFollowingIds().includes(friend.uid)
+  );
+
+  useEffect(() => {
+    setFollowing(readFollowingIds().includes(friend.uid));
+  }, [friend.uid]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -406,162 +624,425 @@ export function FriendProfileDrawer({
       (friend.handle && p.authorHandle === friend.handle)
   );
 
+  const banner = getBannerPreset(friend.bannerPreset);
+  const accentHex = friend.accentColor || '#B6B0A4';
+  const avatarTone = normalizeProfileTone(friend.avatarTone, 'amber');
+  const hobbies = friend.hobbies ?? [];
+  const safeLink = safeExternalUrl(friend.link);
+  const memberSince = formatMemberSince(friend.createdAt);
+
+  const handleToggleFollow = () => {
+    triggerHaptic(8);
+    const current = readFollowingIds();
+    const isNowFollowing = !current.includes(friend.uid);
+    const next = isNowFollowing
+      ? [...current, friend.uid]
+      : current.filter((id) => id !== friend.uid);
+    persistFollowingIds(next);
+    setFollowing(isNowFollowing);
+    onFollowChange?.(friend.uid, isNowFollowing);
+    onNotify(
+      isNowFollowing ? `Following ${friend.displayName}` : `Unfollowed ${friend.displayName}`
+    );
+  };
+
+  const handleCopyHandle = async () => {
+    const text = friend.handle ? `@${friend.handle}` : friend.displayName;
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      // Clipboard may be restricted
+    }
+    triggerHaptic(6);
+    setCopiedHandle(true);
+    onNotify(`Copied ${text}`);
+    window.setTimeout(() => setCopiedHandle(false), 1600);
+  };
+
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-label={`${friend.displayName} profile`}
       onClick={onClose}
-      className="fixed inset-0 z-[60] flex items-end justify-center bg-[#1B1E23]/80 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+      className="fixed inset-0 z-[60] flex items-end justify-center bg-[#1B1E23]/82 p-0 backdrop-blur-sm sm:items-center sm:p-4"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[400px] overflow-hidden rounded-t-[28px] border border-white/70 bg-white p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-[#161E2F] shadow-2xl dark:border-white/[0.12] dark:bg-[#2B343B] dark:text-[#F2F0EC] sm:rounded-[28px] sm:pb-5"
+        className="meridian-scroll-subtle max-h-[88dvh] w-full max-w-[400px] overflow-y-auto rounded-t-[28px] border border-white/70 bg-white pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-[#161E2F] shadow-2xl dark:border-white/[0.12] dark:bg-[#2B343B] dark:text-[#F2F0EC] sm:rounded-[28px] sm:pb-5"
       >
-        <div className="mb-3 flex items-start justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <MonogramBadge
-              name={friend.displayName}
-              initials={getMonogramInitials(friend.displayName)}
-              tone="amber"
-              sizeClassName="h-12 w-12"
-              textClassName="text-[15px]"
-            />
-            <div className="min-w-0">
-              <h3 style={{ fontFamily: 'var(--font-display)' }} className="truncate text-[16px] font-bold">
-                {friend.displayName}
-              </h3>
-              <p className="truncate text-[12px] text-[#384358] dark:text-[#B6B0A4]">
-                {friend.handle ? `@${friend.handle}` : 'Meridian Friend'}
-              </p>
-              {friend.status && (
-                <p className="mt-0.5 line-clamp-2 text-[11.5px] text-[#161E2F]/85 dark:text-[#F2F0EC]/85">
-                  {friend.status}
-                </p>
-              )}
-            </div>
-          </div>
+        {/* Customizable Profile Banner */}
+        <div
+          className={`relative h-24 w-full bg-gradient-to-br ${banner.gradientClass} px-4 pt-3`}
+        >
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-b from-white/[0.08] via-transparent to-[#1B1E23]/55"
+          />
           <button
             type="button"
             onClick={onClose}
             aria-label="Close friend profile"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#161E2F]/[0.07] dark:bg-[#1B1E23] dark:text-[#B6B0A4]"
+            className="absolute right-3 top-3 z-10 flex h-8 w-8 items-center justify-center rounded-full border border-white/20 bg-[#1B1E23]/60 text-[#F2F0EC] backdrop-blur-md transition-transform active:scale-[0.94]"
           >
             <X className="h-4 w-4" />
           </button>
+
+          {friend.customNote && (
+            <div className="relative z-10 mt-1 inline-flex max-w-[78%] items-center gap-1.5 rounded-2xl border border-white/15 bg-[#1B1E23]/75 px-3 py-1.5 text-[11px] font-medium text-[#F2F0EC] shadow-md backdrop-blur-md">
+              <span className="truncate">{friend.customNote}</span>
+            </div>
+          )}
         </div>
 
-        {/* Quick Hangout Actions */}
-        <div className="mb-3 grid grid-cols-3 gap-1.5">
-          <button
-            type="button"
-            onClick={() => {
-              onMessageFriend({
-                name: friend.handle ? `@${friend.handle}` : friend.displayName,
-              });
-              onClose();
-            }}
-            className="inline-flex h-9 items-center justify-center gap-1 rounded-xl bg-[#161E2F] text-[11.5px] font-semibold text-white dark:bg-[#B6B0A4] dark:text-[#1B1E23]"
-          >
-            <MessageCircle className="h-3.5 w-3.5" />
-            <span>DM</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              triggerHaptic(10);
-              setWaved(true);
-              onNotify(`Waved at ${friend.displayName}!`);
-            }}
-            className="inline-flex h-9 items-center justify-center gap-1 rounded-xl border border-[#161E2F]/12 bg-[#161E2F]/[0.04] text-[11.5px] font-semibold dark:border-white/[0.10] dark:bg-[#1B1E23] dark:text-[#F2F0EC]"
-          >
-            <Hand className="h-3.5 w-3.5 text-[#10B981]" />
-            <span>{waved ? 'Waved!' : 'Wave'}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              onClose();
-              onInviteWatch?.();
-            }}
-            className="inline-flex h-9 items-center justify-center gap-1 rounded-xl border border-[#161E2F]/12 bg-[#161E2F]/[0.04] text-[11.5px] font-semibold dark:border-white/[0.10] dark:bg-[#1B1E23] dark:text-[#F2F0EC]"
-          >
-            <Tv className="h-3.5 w-3.5 text-[#B6B0A4]" />
-            <span>Watch</span>
-          </button>
-        </div>
+        <div className="px-4">
+          {/* Overlapping Avatar + Accent Ring + Presence Dot */}
+          <div className="-mt-9 mb-2.5 flex items-end justify-between gap-3">
+            <div className="relative inline-flex rounded-full bg-white p-[3px] shadow-lg dark:bg-[#2B343B]">
+              <span
+                style={{ boxShadow: `0 0 0 2.5px ${accentHex}` }}
+                className="rounded-full"
+              >
+                <MonogramBadge
+                  name={friend.displayName}
+                  initials={getMonogramInitials(friend.displayName)}
+                  tone={avatarTone}
+                  sizeClassName="h-16 w-16"
+                  textClassName="text-[19px]"
+                />
+              </span>
+              <span
+                aria-label={friend.activity ? 'Active now' : 'Offline or idle'}
+                className={`absolute bottom-0.5 right-0.5 h-4 w-4 rounded-full border-[2.5px] border-white dark:border-[#2B343B] ${
+                  friend.activity ? 'bg-[#10B981]' : 'bg-[#525E66]'
+                }`}
+              />
+            </div>
 
-        {/* Tabs: Public Posts | Stories (24h) */}
-        <div className="mb-3 grid grid-cols-2 rounded-full border border-[#161E2F]/[0.08] bg-[#161E2F]/[0.05] p-1 dark:border-white/[0.08] dark:bg-[#1B1E23]">
-          <button
-            type="button"
-            onClick={() => setFriendTab('posts')}
-            className={`h-8 rounded-full text-[12px] font-semibold ${
-              friendTab === 'posts'
-                ? 'bg-[#161E2F] text-white dark:bg-[#B6B0A4] dark:text-[#1B1E23]'
-                : 'text-[#384358] dark:text-[#B6B0A4]'
-            }`}
-          >
-            Public Posts ({friendPosts.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setFriendTab('stories')}
-            className={`h-8 rounded-full text-[12px] font-semibold ${
-              friendTab === 'stories'
-                ? 'bg-[#161E2F] text-white dark:bg-[#B6B0A4] dark:text-[#1B1E23]'
-                : 'text-[#384358] dark:text-[#B6B0A4]'
-            }`}
-          >
-            Stories (24h)
-          </button>
-        </div>
+            {/* Compact Stats Pills */}
+            <div className="flex items-center gap-1.5 pb-0.5">
+              <div className="rounded-xl border border-[#161E2F]/[0.08] bg-[#161E2F]/[0.04] px-2.5 py-1 text-center dark:border-white/[0.08] dark:bg-[#1B1E23]">
+                <p className="font-mono text-[12px] font-bold leading-none tabular-nums">
+                  {friendPosts.length}
+                </p>
+                <p className="mt-0.5 text-[9px] uppercase tracking-wider text-[#384358] dark:text-[#B6B0A4]">
+                  Posts
+                </p>
+              </div>
+              <div className="rounded-xl border border-[#161E2F]/[0.08] bg-[#161E2F]/[0.04] px-2.5 py-1 text-center dark:border-white/[0.08] dark:bg-[#1B1E23]">
+                <p className="font-mono text-[12px] font-bold leading-none tabular-nums">
+                  {hobbies.length}
+                </p>
+                <p className="mt-0.5 text-[9px] uppercase tracking-wider text-[#384358] dark:text-[#B6B0A4]">
+                  Hobbies
+                </p>
+              </div>
+            </div>
+          </div>
 
-        {friendTab === 'posts' ? (
-          friendPosts.length === 0 ? (
-            <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-[#161E2F]/15 bg-[#161E2F]/[0.03] px-4 py-5 text-center dark:border-white/[0.12] dark:bg-[#1B1E23]/75">
-              <p className="text-[12.5px] font-semibold">No public posts yet</p>
-              <p className="text-[11px] text-[#384358] dark:text-[#B6B0A4]">
-                When {friend.displayName} shares a Public post (with live Firestore rules enabled), it shows up right here.
-              </p>
-              {onChallengeGame && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onClose();
-                    onChallengeGame();
-                  }}
-                  className="mt-1 inline-flex h-8 items-center gap-1.5 rounded-full bg-[#161E2F] px-3.5 text-[11.5px] font-semibold text-white dark:bg-[#B6B0A4] dark:text-[#1B1E23]"
-                >
-                  <Gamepad2 className="h-3.5 w-3.5" />
-                  <span>Challenge to Game</span>
-                </button>
+          {/* Identity Block */}
+          <div className="mb-3">
+            <div className="flex items-center gap-1.5">
+              <h3
+                style={{ fontFamily: 'var(--font-display)' }}
+                className="truncate text-[18px] font-bold leading-tight"
+              >
+                {friend.displayName}
+              </h3>
+              <span
+                aria-hidden="true"
+                style={{ backgroundColor: accentHex }}
+                className="h-2 w-2 shrink-0 rounded-full"
+              />
+            </div>
+
+            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] text-[#384358] dark:text-[#B6B0A4]">
+              <span>{friend.handle ? `@${friend.handle}` : 'Meridian Member'}</span>
+              {friend.pronouns && (
+                <>
+                  <span>·</span>
+                  <span>{friend.pronouns}</span>
+                </>
+              )}
+              {friend.location && (
+                <>
+                  <span>·</span>
+                  <span className="inline-flex items-center gap-0.5">
+                    <MapPin className="h-3 w-3" />
+                    {friend.location}
+                  </span>
+                </>
               )}
             </div>
-          ) : (
-            <div className="meridian-scroll-subtle max-h-[240px] space-y-2 overflow-y-auto">
-              {friendPosts.map((p) => (
-                <div
-                  key={p.id}
-                  className="rounded-2xl border border-[#161E2F]/[0.08] bg-[#161E2F]/[0.03] p-3 dark:border-white/[0.08] dark:bg-[#1B1E23]"
-                >
-                  <p className="text-[12.5px] font-medium">{p.caption}</p>
-                  <p className="mt-1 text-[10.5px] text-[#384358] dark:text-[#B6B0A4]">
-                    {p.hobbyTag}
-                    {p.timestamp ? ` · ${formatExactTime(p.timestamp)}` : ''}
-                  </p>
-                </div>
-              ))}
-            </div>
-          )
-        ) : (
-          <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-[#161E2F]/15 bg-[#161E2F]/[0.03] px-4 py-5 text-center dark:border-white/[0.12] dark:bg-[#1B1E23]/75">
-            <p className="text-[12.5px] font-semibold">No active 24h story</p>
-            <p className="text-[11px] text-[#384358] dark:text-[#B6B0A4]">
-              Send a wave or DM {friend.displayName} to share a merisnap!
-            </p>
+
+            {/* Full Bio */}
+            {friend.status ? (
+              <p className="mt-2 whitespace-pre-wrap text-[12.5px] leading-relaxed text-[#161E2F]/90 dark:text-[#F2F0EC]/92">
+                {friend.status}
+              </p>
+            ) : (
+              <p className="mt-2 text-[12px] italic text-[#384358]/75 dark:text-[#B6B0A4]/75">
+                No bio added yet.
+              </p>
+            )}
+
+            {/* Personal Link */}
+            {safeLink && (
+              <a
+                href={safeLink}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-1.5 inline-flex max-w-full items-center gap-1 text-[11.5px] font-medium text-[#059669] hover:underline dark:text-[#10B981]"
+              >
+                <Link2 className="h-3 w-3 shrink-0" />
+                <span className="truncate">{friend.link}</span>
+                <ExternalLink className="h-2.5 w-2.5 shrink-0 opacity-70" />
+              </a>
+            )}
           </div>
-        )}
+
+          {/* Live Rich Presence Activity */}
+          {friend.activity && <FriendActivityPreview activity={friend.activity} />}
+
+          {/* Quick Action Buttons */}
+          <div className="mb-3 grid grid-cols-4 gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                onMessageFriend({
+                  name: friend.handle ? `@${friend.handle}` : friend.displayName,
+                });
+                onClose();
+              }}
+              className="inline-flex h-9 items-center justify-center gap-1 rounded-xl bg-[#161E2F] text-[11.5px] font-semibold text-white transition-transform active:scale-[0.96] dark:bg-[#B6B0A4] dark:text-[#1B1E23]"
+            >
+              <MessageCircle className="h-3.5 w-3.5" />
+              <span>DM</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleToggleFollow}
+              className={`inline-flex h-9 items-center justify-center gap-1 rounded-xl border text-[11px] font-semibold transition-transform active:scale-[0.96] ${
+                following
+                  ? 'border-[#10B981]/35 bg-[#10B981]/15 text-[#059669] dark:text-[#10B981]'
+                  : 'border-[#161E2F]/12 bg-[#161E2F]/[0.04] dark:border-white/[0.10] dark:bg-[#1B1E23] dark:text-[#F2F0EC]'
+              }`}
+            >
+              {following ? (
+                <>
+                  <UserCheck className="h-3.5 w-3.5" />
+                  <span>Added</span>
+                </>
+              ) : (
+                <>
+                  <UserPlus className="h-3.5 w-3.5" />
+                  <span>Follow</span>
+                </>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic(10);
+                setWaved(true);
+                onNotify(`Waved at ${friend.displayName}!`);
+              }}
+              className="inline-flex h-9 items-center justify-center gap-1 rounded-xl border border-[#161E2F]/12 bg-[#161E2F]/[0.04] text-[11px] font-semibold transition-transform active:scale-[0.96] dark:border-white/[0.10] dark:bg-[#1B1E23] dark:text-[#F2F0EC]"
+            >
+              <Hand className="h-3.5 w-3.5 text-[#10B981]" />
+              <span>{waved ? 'Sent!' : 'Wave'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onInviteWatch?.();
+              }}
+              className="inline-flex h-9 items-center justify-center gap-1 rounded-xl border border-[#161E2F]/12 bg-[#161E2F]/[0.04] text-[11px] font-semibold transition-transform active:scale-[0.96] dark:border-white/[0.10] dark:bg-[#1B1E23] dark:text-[#F2F0EC]"
+            >
+              <Tv className="h-3.5 w-3.5 text-[#B6B0A4]" />
+              <span>Watch</span>
+            </button>
+          </div>
+
+          {/* Profile Tabs: Posts | Stories (24h) | About */}
+          <div className="mb-3 grid grid-cols-3 rounded-full border border-[#161E2F]/[0.08] bg-[#161E2F]/[0.05] p-1 dark:border-white/[0.08] dark:bg-[#1B1E23]">
+            {(
+              [
+                { id: 'posts', label: `Posts (${friendPosts.length})` },
+                { id: 'stories', label: 'Stories' },
+                { id: 'about', label: 'About' },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setFriendTab(tab.id)}
+                className={`h-8 rounded-full text-[11.5px] font-semibold transition-colors ${
+                  friendTab === tab.id
+                    ? 'bg-[#161E2F] text-white dark:bg-[#B6B0A4] dark:text-[#1B1E23]'
+                    : 'text-[#384358] dark:text-[#B6B0A4]'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          {friendTab === 'posts' ? (
+            friendPosts.length === 0 ? (
+              <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-[#161E2F]/15 bg-[#161E2F]/[0.03] px-4 py-5 text-center dark:border-white/[0.12] dark:bg-[#1B1E23]/75">
+                <p className="text-[12.5px] font-semibold">No public posts yet</p>
+                <p className="text-[11px] text-[#384358] dark:text-[#B6B0A4]">
+                  When {friend.displayName} shares a Public post (with live Firestore rules enabled), it shows up right here.
+                </p>
+                {onChallengeGame && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onChallengeGame();
+                    }}
+                    className="mt-1 inline-flex h-8 items-center gap-1.5 rounded-full bg-[#161E2F] px-3.5 text-[11.5px] font-semibold text-white dark:bg-[#B6B0A4] dark:text-[#1B1E23]"
+                  >
+                    <Gamepad2 className="h-3.5 w-3.5" />
+                    <span>Challenge to Game</span>
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {friendPosts.map((p) => (
+                  <div
+                    key={p.id}
+                    className="overflow-hidden rounded-2xl border border-[#161E2F]/[0.08] bg-[#161E2F]/[0.03] dark:border-white/[0.08] dark:bg-[#1B1E23]"
+                  >
+                    {p.mediaType === 'image' && p.mediaUrl && (
+                      <img
+                        src={p.mediaUrl}
+                        alt={p.caption}
+                        className="max-h-44 w-full object-cover"
+                      />
+                    )}
+                    <div className="p-3">
+                      <p className="text-[12.5px] font-medium leading-snug">{p.caption}</p>
+                      <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[10.5px] text-[#384358] dark:text-[#B6B0A4]">
+                        <span>{p.hobbyTag}</span>
+                        {p.songTag && (
+                          <span className="inline-flex items-center gap-0.5 text-[#10B981]">
+                            <Music className="h-2.5 w-2.5" />
+                            {p.songTag}
+                          </span>
+                        )}
+                        {p.timestamp && <span>· {formatExactTime(p.timestamp)}</span>}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )
+          ) : friendTab === 'stories' ? (
+            <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-[#161E2F]/15 bg-[#161E2F]/[0.03] px-4 py-5 text-center dark:border-white/[0.12] dark:bg-[#1B1E23]/75">
+              <p className="text-[12.5px] font-semibold">No active 24h story</p>
+              <p className="text-[11px] text-[#384358] dark:text-[#B6B0A4]">
+                Send a wave or DM {friend.displayName} to share a quick moment!
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {/* Hobbies & Interests */}
+              <div className="rounded-2xl border border-[#161E2F]/[0.08] bg-[#161E2F]/[0.03] p-3 dark:border-white/[0.08] dark:bg-[#1B1E23]">
+                <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#384358] dark:text-[#B6B0A4]">
+                  Hobbies &amp; Interests
+                </p>
+                {hobbies.length > 0 ? (
+                  <div className="flex flex-wrap gap-1.5">
+                    {hobbies.map((hobby) => (
+                      <span
+                        key={hobby}
+                        className="rounded-full border border-[#161E2F]/10 bg-white px-2.5 py-0.5 text-[11px] font-medium dark:border-white/[0.10] dark:bg-[#2B343B] dark:text-[#F2F0EC]"
+                      >
+                        {hobby}
+                      </span>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-[11.5px] text-[#384358] dark:text-[#B6B0A4]">
+                    No hobbies listed yet.
+                  </p>
+                )}
+              </div>
+
+              {/* Member Info & Customization Summary */}
+              <div className="space-y-2 rounded-2xl border border-[#161E2F]/[0.08] bg-[#161E2F]/[0.03] p-3 text-[12px] dark:border-white/[0.08] dark:bg-[#1B1E23]">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-[#384358] dark:text-[#B6B0A4]">
+                    <Calendar className="h-3.5 w-3.5" />
+                    Member since
+                  </span>
+                  <span className="font-semibold">{memberSince}</span>
+                </div>
+                {friend.pronouns && (
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[#384358] dark:text-[#B6B0A4]">Pronouns</span>
+                    <span className="font-semibold">{friend.pronouns}</span>
+                  </div>
+                )}
+                {friend.location && (
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-[#384358] dark:text-[#B6B0A4]">
+                      <MapPin className="h-3.5 w-3.5" />
+                      Location
+                    </span>
+                    <span className="font-semibold">{friend.location}</span>
+                  </div>
+                )}
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-[#384358] dark:text-[#B6B0A4]">
+                    <Palette className="h-3.5 w-3.5" />
+                    Profile style
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 font-semibold">
+                    <span>{banner.label}</span>
+                    <span
+                      aria-hidden="true"
+                      style={{ backgroundColor: accentHex }}
+                      className="h-3 w-3 rounded-full border border-white/25"
+                    />
+                  </span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => void handleCopyHandle()}
+                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-[#161E2F]/12 bg-[#161E2F]/[0.04] text-[11.5px] font-semibold dark:border-white/[0.10] dark:bg-[#1B1E23] dark:text-[#F2F0EC]"
+                >
+                  {copiedHandle ? (
+                    <Check className="h-3.5 w-3.5 text-[#10B981]" />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5" />
+                  )}
+                  <span>{copiedHandle ? 'Copied!' : 'Copy @handle'}</span>
+                </button>
+                {onChallengeGame && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onChallengeGame();
+                    }}
+                    className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-[#161E2F] text-[11.5px] font-semibold text-white dark:bg-[#B6B0A4] dark:text-[#1B1E23]"
+                  >
+                    <Gamepad2 className="h-3.5 w-3.5" />
+                    <span>Play Game</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

@@ -14,17 +14,18 @@ import {
   UserPlus,
   X,
 } from 'lucide-react';
-import { FriendProfileDrawer } from '@/src/components/FriendsAndActivity';
+import {
+  FriendProfileDrawer,
+  MERIDIAN_FOLLOWING_KEY,
+} from '@/src/components/FriendsAndActivity';
 import { MonogramBadge, getMonogramInitials } from '@/src/components/MonogramBadge';
 import { listDirectoryUsers, type UserProfileDocument } from '@/src/lib/firebase-data';
 import { MERIDIAN_INVITE_CODE, triggerHaptic } from '@/src/lib/meridian-chat-data';
 
-const FOLLOWING_STORAGE_KEY = 'meridian_following_uids_v1';
-
 function readFollowingIds(): string[] {
   try {
     if (typeof window === 'undefined' || !window.localStorage) return [];
-    const raw = window.localStorage.getItem(FOLLOWING_STORAGE_KEY);
+    const raw = window.localStorage.getItem(MERIDIAN_FOLLOWING_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : [];
@@ -36,7 +37,7 @@ function readFollowingIds(): string[] {
 function persistFollowingIds(ids: string[]): void {
   try {
     if (typeof window === 'undefined' || !window.localStorage) return;
-    window.localStorage.setItem(FOLLOWING_STORAGE_KEY, JSON.stringify(ids));
+    window.localStorage.setItem(MERIDIAN_FOLLOWING_KEY, JSON.stringify(ids));
   } catch {
     // Ignore storage restrictions
   }
@@ -420,7 +421,7 @@ export function FindFriendsModal({
             </div>
           ) : (
             <div className="space-y-3">
-              {/* Instagram-style Shareable Invite Card */}
+              {/* Shareable Invite Card */}
               <div className="rounded-3xl border border-[#161E2F]/[0.10] bg-[#161E2F]/[0.04] p-4 dark:border-[#B6B0A4]/25 dark:bg-[#1B1E23]">
                 <div className="flex items-center gap-3.5">
                   <InviteQrBadge seed={`${myHandle || myDisplayName}-${MERIDIAN_INVITE_CODE}`} />
@@ -450,7 +451,7 @@ export function FindFriendsModal({
                 className="flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#161E2F] text-[13.5px] font-semibold text-white shadow-sm transition-transform active:scale-[0.98] dark:bg-[#B6B0A4] dark:text-[#1B1E23]"
               >
                 <Share2 className="h-4 w-4" />
-                <span>Share Invite (WhatsApp / IG / Apps)</span>
+                <span>Share Invite (Messages / Apps)</span>
               </button>
 
               <div className="grid grid-cols-2 gap-2">
@@ -498,6 +499,15 @@ export function FindFriendsModal({
           onInviteWatch={() => {
             onInviteWatch?.();
             onClose();
+          }}
+          onFollowChange={(uid, isNowFollowing) => {
+            setFollowingIds((prev) =>
+              isNowFollowing
+                ? prev.includes(uid)
+                  ? prev
+                  : [...prev, uid]
+                : prev.filter((id) => id !== uid)
+            );
           }}
           onNotify={onNotify}
           onClose={() => setViewingFriend(null)}

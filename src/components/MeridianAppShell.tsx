@@ -148,12 +148,14 @@ import {
 import { getPresenceMeta } from '@/src/lib/presence';
 import type { PresenceStatus } from '@/src/lib/meridian-data';
 import {
+  loadUserProfile,
   subscribeToConversations,
   subscribeToMessages,
   subscribeToQueue,
   toggleMessagePollVote,
   toggleMessageRsvp,
   toggleMessageSplitPaid,
+  updateUserActivity,
 } from '@/src/lib/firebase-data';
 import { resolveEffectiveTheme, type ThemePreference } from '@/src/lib/theme';
 import {
@@ -232,6 +234,14 @@ export interface MeridianAppShellProps {
     displayName: string;
     handle: string;
     status: string;
+    pronouns?: string;
+    location?: string;
+    link?: string;
+    bannerPreset?: string;
+    accentColor?: string;
+    avatarTone?: string;
+    hobbies?: string[];
+    customNote?: string;
   }) => void | Promise<void>;
   onAddQueueItem?: (
     conversationId: string,
@@ -455,8 +465,43 @@ export function MeridianAppShell({
       initials: displayName ? getMonogramInitials(displayName) : '',
       handle: storedProfile?.handle.trim().replace(/^@+/, '') ?? '',
       bio: storedProfile?.status ?? '',
+      pronouns: '',
+      location: '',
+      link: '',
+      bannerPreset: 'slate',
+      accentColor: '#B6B0A4',
+      hobbies: [] as string[],
+      customNote: '',
     };
   });
+
+  useEffect(() => {
+    if (!currentUserId) return;
+    let active = true;
+    void loadUserProfile(currentUserId)
+      .then((doc) => {
+        if (!active || !doc) return;
+        setProfile((prev) => ({
+          ...prev,
+          displayName: doc.displayName || prev.displayName,
+          name: doc.displayName || prev.name,
+          handle: doc.handle || prev.handle,
+          bio: doc.status ?? prev.bio,
+          pronouns: doc.pronouns ?? prev.pronouns,
+          location: doc.location ?? prev.location,
+          link: doc.link ?? prev.link,
+          bannerPreset: doc.bannerPreset ?? prev.bannerPreset,
+          accentColor: doc.accentColor ?? prev.accentColor,
+          tone: (doc.avatarTone as MonogramTone) || prev.tone,
+          hobbies: Array.isArray(doc.hobbies) ? doc.hobbies : prev.hobbies,
+          customNote: doc.customNote ?? prev.customNote,
+        }));
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [currentUserId]);
   const [userAvatarUrl, setUserAvatarUrl] = useState<string | null>(() => readProfileAvatar());
   const [lockedChatIds, setLockedChatIds] = useState<string[]>(() => readLockedChatIds());
   const [unlockedChatIds, setUnlockedChatIds] = useState<Record<string, boolean>>({});
@@ -3315,18 +3360,19 @@ export function MeridianAppShell({
                 </div>
               </div>
 
-              {/* Discord-Style Live Rich Presence Activity Shower */}
+              {/* Live Rich Presence Activity Card */}
               <DiscordActivityCard
                 activity={discordActivity}
                 onEdit={() => setActivityModalOpen(true)}
                 onClear={() => {
                   setDiscordActivity(null);
                   persistDiscordActivity(null);
+                  void updateUserActivity(currentUserId, null).catch(() => {});
                   showToast('Activity cleared');
                 }}
               />
 
-              {/* Instagram-Style Friends' Stories & Public Posts Strip */}
+              {/* Friends' Stories & Public Posts Strip */}
               <FriendsStoriesAndPostsStrip
                 currentUserId={currentUserId}
                 onMessageFriend={(person) => handleOpenDirectMessage({ name: person.name })}
@@ -6925,13 +6971,14 @@ export function MeridianAppShell({
         />
       )}
 
-      {/* Discord-Style Rich Presence Activity Picker Modal */}
+      {/* Live Rich Presence Activity Picker Modal */}
       {activityModalOpen && (
         <DiscordActivityModal
           current={discordActivity}
           onSave={(next) => {
             setDiscordActivity(next);
             persistDiscordActivity(next);
+            void updateUserActivity(currentUserId, next).catch(() => {});
             triggerHaptic(10);
             showToast(`Activity live: ${next.title}`);
           }}
@@ -6969,7 +7016,7 @@ export function MeridianAppShell({
         />
       )}
 
-      {/* Instagram-style Find & Invite Friends Modal */}
+      {/* Find & Invite Friends Modal */}
       {findFriendsOpen && (
         <FindFriendsModal
           currentUserId={currentUserId}
@@ -7248,6 +7295,13 @@ export function MeridianAppShell({
           displayName={profile.displayName}
           handle={profile.handle}
           bio={profile.bio}
+          pronouns={profile.pronouns}
+          location={profile.location}
+          link={profile.link}
+          bannerPreset={profile.bannerPreset}
+          accentColor={profile.accentColor}
+          hobbies={profile.hobbies}
+          customNote={profile.customNote}
           initials={profile.initials}
           tone={profile.tone}
           notificationPref={profile.notificationPref}
@@ -7257,6 +7311,14 @@ export function MeridianAppShell({
               displayName: data.displayName,
               handle: data.handle,
               status: data.bio,
+              pronouns: data.pronouns,
+              location: data.location,
+              link: data.link,
+              bannerPreset: data.bannerPreset,
+              accentColor: data.accentColor,
+              avatarTone: data.tone,
+              hobbies: data.hobbies,
+              customNote: data.customNote,
             });
             setProfile((prev) => ({
               ...prev,

@@ -33,12 +33,28 @@ import type {
 
 export type ConversationType = 'dm' | 'room' | 'group' | 'community';
 
+export interface UserProfileActivity {
+  kind: 'playing' | 'watching' | 'listening' | 'studying' | 'custom';
+  title: string;
+  detail?: string;
+  startedAtMs: number;
+}
+
 export interface UserProfileDocument {
   uid: string;
   displayName: string;
   handle: string;
   photoURL: string | null;
   status: string;
+  pronouns?: string;
+  location?: string;
+  link?: string;
+  bannerPreset?: string;
+  accentColor?: string;
+  avatarTone?: string;
+  hobbies?: string[];
+  customNote?: string;
+  activity?: UserProfileActivity | null;
   createdAt?: unknown;
 }
 
@@ -410,6 +426,23 @@ export async function listDirectoryUsers(
       handle,
       photoURL: typeof data.photoURL === 'string' ? data.photoURL : null,
       status: typeof data.status === 'string' ? data.status : '',
+      pronouns: typeof data.pronouns === 'string' ? data.pronouns : undefined,
+      location: typeof data.location === 'string' ? data.location : undefined,
+      link: typeof data.link === 'string' ? data.link : undefined,
+      bannerPreset: typeof data.bannerPreset === 'string' ? data.bannerPreset : undefined,
+      accentColor: typeof data.accentColor === 'string' ? data.accentColor : undefined,
+      avatarTone: typeof data.avatarTone === 'string' ? data.avatarTone : undefined,
+      hobbies: Array.isArray(data.hobbies)
+        ? data.hobbies.filter((h): h is string => typeof h === 'string')
+        : undefined,
+      customNote: typeof data.customNote === 'string' ? data.customNote : undefined,
+      activity:
+        data.activity &&
+        typeof data.activity === 'object' &&
+        typeof (data.activity as UserProfileActivity).title === 'string'
+          ? (data.activity as UserProfileActivity)
+          : null,
+      createdAt: data.createdAt,
     });
     if (users.length >= maxResults) break;
   }
@@ -697,11 +730,34 @@ export async function loadUserProfile(uid: string): Promise<UserProfileDocument 
 
 export async function saveUserProfile(
   user: User,
-  profile: Pick<UserProfileDocument, 'displayName' | 'handle' | 'status'>
+  profile: Pick<UserProfileDocument, 'displayName' | 'handle' | 'status'> &
+    Partial<
+      Pick<
+        UserProfileDocument,
+        | 'pronouns'
+        | 'location'
+        | 'link'
+        | 'bannerPreset'
+        | 'accentColor'
+        | 'avatarTone'
+        | 'hobbies'
+        | 'customNote'
+      >
+    >
 ): Promise<void> {
   const profileRef = doc(db, 'users', user.uid);
   const existing = await getDoc(profileRef);
   const createdAt = existing.exists() ? existing.data().createdAt ?? serverTimestamp() : serverTimestamp();
+
+  const optionalFields: Record<string, unknown> = {};
+  if (profile.pronouns !== undefined) optionalFields.pronouns = profile.pronouns.trim();
+  if (profile.location !== undefined) optionalFields.location = profile.location.trim();
+  if (profile.link !== undefined) optionalFields.link = profile.link.trim();
+  if (profile.bannerPreset !== undefined) optionalFields.bannerPreset = profile.bannerPreset;
+  if (profile.accentColor !== undefined) optionalFields.accentColor = profile.accentColor;
+  if (profile.avatarTone !== undefined) optionalFields.avatarTone = profile.avatarTone;
+  if (profile.hobbies !== undefined) optionalFields.hobbies = profile.hobbies;
+  if (profile.customNote !== undefined) optionalFields.customNote = profile.customNote.trim();
 
   await setDoc(
     profileRef,
@@ -711,7 +767,24 @@ export async function saveUserProfile(
       handle: profile.handle.trim().replace(/^@+/, '').toLowerCase(),
       photoURL: user.photoURL ?? null,
       status: profile.status.trim(),
+      ...optionalFields,
       createdAt,
+      updatedAt: serverTimestamp(),
+    },
+    { merge: true }
+  );
+}
+
+export async function updateUserActivity(
+  uid: string,
+  activity: UserProfileActivity | null
+): Promise<void> {
+  if (!uid) return;
+  await setDoc(
+    doc(db, 'users', uid),
+    {
+      uid,
+      activity: activity ?? null,
       updatedAt: serverTimestamp(),
     },
     { merge: true }
