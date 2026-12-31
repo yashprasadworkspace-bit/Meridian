@@ -60,6 +60,7 @@ import {
   X,
 } from 'lucide-react';
 import { FindFriendsModal } from '@/src/components/FindFriendsModal';
+import { MeridianMomentsHub } from '@/src/components/MeridianMomentsFeed';
 import {
   SocialBatteryCard,
   SpecialFeatureModal,
@@ -3247,6 +3248,13 @@ export function MeridianAppShell({
               {/* Social Battery Widget (Updates Hub Bonus #6) */}
               <SocialBatteryCard
                 onChange={(pct, label) => showToast(`Social battery: ${label} (${pct}%)`)}
+              />
+
+              {/* Instagram-style Daily Posts, Video Clips, Hobbies & Accent Theme Studio */}
+              <MeridianMomentsHub
+                myDisplayName={profile.displayName || profile.name}
+                myHandle={profile.handle}
+                onNotify={showToast}
               />
 
               {/* Hero Featured Lounge Card */}
