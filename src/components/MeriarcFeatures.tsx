@@ -7,11 +7,15 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  Eye,
   Globe,
+  Heart,
   Orbit,
   Plus,
+  RotateCcw,
   Send,
   Sparkles,
+  Trash2,
   Upload,
   X,
 } from 'lucide-react';
@@ -52,6 +56,9 @@ export function MeriarcRow({
   onOpenMeriarc,
   onCreateMeriarc,
 }: MeriarcRowProps) {
+  const [failedThumbIds, setFailedThumbIds] = useState<Record<string, boolean>>({});
+  const latestOwnSlide = ownMeriarc?.slides[ownMeriarc.slides.length - 1];
+  const ownStatus = latestOwnSlide?.status ?? 'live';
   return (
     <div className="shrink-0 border-b border-[var(--border-subtle)] px-4 pb-3 pt-3.5">
       <div className="mb-2 flex items-center justify-between">
@@ -91,31 +98,43 @@ export function MeriarcRow({
               >
                 <div className="flex h-full w-full items-center justify-center overflow-hidden rounded-full bg-[var(--bg-base)] ring-1 ring-[var(--bg-base)]">
                   {(() => {
-                    const latestOwnSlide = ownMeriarc?.slides[ownMeriarc.slides.length - 1];
-                    if (latestOwnSlide?.mediaType === 'video' && latestOwnSlide.videoUrl) {
+                    if (
+                      latestOwnSlide?.mediaType === 'video' &&
+                      latestOwnSlide.videoUrl &&
+                      !failedThumbIds[latestOwnSlide.id]
+                    ) {
                       return (
                         <video
                           src={latestOwnSlide.videoUrl}
                           muted
                           playsInline
+                          onError={() =>
+                            setFailedThumbIds((prev) => ({ ...prev, [latestOwnSlide.id]: true }))
+                          }
                           className="h-full w-full object-cover"
                         />
                       );
                     }
-                    if (latestOwnSlide?.imageUrl) {
+                    if (latestOwnSlide?.imageUrl && !failedThumbIds[latestOwnSlide.id]) {
                       return (
                         <img
                           src={latestOwnSlide.imageUrl}
                           alt={`${currentUser.name} Meriarc`}
+                          onError={() =>
+                            setFailedThumbIds((prev) => ({ ...prev, [latestOwnSlide.id]: true }))
+                          }
                           className="h-full w-full object-cover"
                         />
                       );
                     }
-                    if (currentUserAvatarUrl) {
+                    if (currentUserAvatarUrl && !failedThumbIds['avatar-me']) {
                       return (
                         <img
                           src={currentUserAvatarUrl}
                           alt={currentUser.name}
+                          onError={() =>
+                            setFailedThumbIds((prev) => ({ ...prev, 'avatar-me': true }))
+                          }
                           className="h-full w-full object-cover"
                         />
                       );
@@ -131,6 +150,14 @@ export function MeriarcRow({
                   })()}
                 </div>
               </div>
+              {ownMeriarc && ownStatus !== 'live' && (
+                <span
+                  aria-label={ownStatus === 'failed' ? 'Upload failed' : 'Uploading'}
+                  className={`pointer-events-none absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-[var(--bg-base)] ${
+                    ownStatus === 'failed' ? 'bg-rose-500' : 'animate-pulse bg-amber-400'
+                  }`}
+                />
+              )}
               <span
                 aria-hidden="true"
                 data-unread-badge="true"
@@ -206,14 +233,22 @@ export function MeriarcRow({
 interface MeriarcViewerModalProps {
   entry: MeriarcEntry;
   author: Member;
+  isOwn?: boolean;
   onReply: (memberId: string, captionPreview: string, text: string) => void;
+  onDeleteSlide?: (entryId: string, slideId: string) => void;
+  onRetrySlide?: (entryId: string, slideId: string) => void;
+  onReactSlide?: (entryId: string, slideId: string, emoji: string) => void;
   onClose: () => void;
 }
 
 export function MeriarcViewerModal({
   entry,
   author,
+  isOwn = false,
   onReply,
+  onDeleteSlide,
+  onRetrySlide,
+  onReactSlide,
   onClose,
 }: MeriarcViewerModalProps) {
   const [slideIndex, setSlideIndex] = useState(0);
@@ -221,8 +256,20 @@ export function MeriarcViewerModal({
   const [replyText, setReplyText] = useState('');
   const [isPaused, setIsPaused] = useState(false);
   const [floatingEmoji, setFloatingEmoji] = useState<string | null>(null);
+  const [burstKey, setBurstKey] = useState(0);
+  const [mediaLoaded, setMediaLoaded] = useState(false);
+  const [mediaFailed, setMediaFailed] = useState(false);
+  const [localReactionCount, setLocalReactionCount] = useState<Record<string, number>>({});
+  const lastTapRef = useRef<number>(0);
 
-  const slide = entry.slides[slideIndex] ?? entry.slides[0];
+  const safeSlides = entry.slides ?? [];
+  const clampedIndex = safeSlides.length > 0 ? Math.min(slideIndex, safeSlides.length - 1) : 0;
+  const slide = safeSlides[clampedIndex];
+
+  useEffect(() => {
+    setMediaLoaded(false);
+    setMediaFailed(false);
+  }, [slide?.id, slide?.imageUrl, slide?.videoUrl]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -232,16 +279,49 @@ export function MeriarcViewerModal({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [onClose]);
 
+  if (!slide) {
+    return (
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Empty Meriarc"
+        data-keep-dark="true"
+        onClick={onClose}
+        className="mrdn-backdrop-in fixed inset-0 z-50 flex items-center justify-center bg-black/84 p-4 backdrop-blur-xl"
+      >
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className="mrdn-modal-in flex w-full max-w-[340px] flex-col items-center gap-3 rounded-[28px] border border-white/[0.14] bg-[#0d1016]/95 p-6 text-center shadow-2xl"
+        >
+          <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-white/[0.1] bg-white/[0.05] text-[#22d3ee]">
+            <Orbit className="h-5 w-5" />
+          </span>
+          <p className="text-[15px] font-semibold text-white">No slides in this Meriarc</p>
+          <p className="text-[12.5px] text-zinc-400">
+            This story arc is empty or has expired after 24 hours.
+          </p>
+          <button
+            type="button"
+            onClick={onClose}
+            className="mt-1 rounded-full bg-white px-5 py-2 text-[12.5px] font-semibold text-[#0d1016] transition hover:bg-zinc-200"
+          >
+            Close
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   const goPrev = () => {
-    if (slideIndex > 0) {
-      setSlideIndex((prev) => prev - 1);
+    if (clampedIndex > 0) {
+      setSlideIndex(clampedIndex - 1);
     }
     setSlideRunKey((k) => k + 1);
   };
 
   const goNext = () => {
-    if (slideIndex + 1 < entry.slides.length) {
-      setSlideIndex((prev) => prev + 1);
+    if (clampedIndex + 1 < safeSlides.length) {
+      setSlideIndex(clampedIndex + 1);
       setSlideRunKey((k) => k + 1);
     } else {
       onClose();
@@ -250,18 +330,36 @@ export function MeriarcViewerModal({
 
   const handleReact = (emoji: string) => {
     setFloatingEmoji(emoji);
-    window.setTimeout(() => setFloatingEmoji((cur) => (cur === emoji ? null : cur)), 850);
+    setBurstKey((k) => k + 1);
+    setLocalReactionCount((prev) => ({ ...prev, [slide.id]: (prev[slide.id] ?? 0) + 1 }));
+    onReactSlide?.(entry.id, slide.id, emoji);
+    window.setTimeout(() => setFloatingEmoji((cur) => (cur === emoji ? null : cur)), 820);
+  };
+
+  const handleStageDoubleTap = () => {
+    const now = Date.now();
+    if (now - lastTapRef.current < 280) {
+      handleReact('❤️');
+      lastTapRef.current = 0;
+    } else {
+      lastTapRef.current = now;
+    }
   };
 
   const handleSendReply = (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = replyText.trim();
     if (!trimmed) return;
-    // TODO: wire Supabase Realtime DM reply linked to 24h Meriarc slide
     onReply(entry.memberId, slide.caption, trimmed);
     setReplyText('');
     onClose();
   };
+
+  const status = slide.status ?? 'live';
+  const totalReactions = (slide.reactionCount ?? 0) + (localReactionCount[slide.id] ?? 0);
+  const viewerCount = slide.viewerCount ?? (entry.viewed ? 1 : 0);
+  const hasRemoteMedia =
+    (slide.mediaType === 'video' && Boolean(slide.videoUrl)) || Boolean(slide.imageUrl);
 
   return (
     <div
@@ -282,23 +380,35 @@ export function MeriarcViewerModal({
         <div
           className={`absolute inset-0 bg-gradient-to-br ${slide.gradientClass}`}
         />
-        {slide.mediaType === 'video' && slide.videoUrl ? (
+        {hasRemoteMedia && !mediaLoaded && !mediaFailed && (
+          <div aria-hidden="true" className="mrdn-skeleton absolute inset-0" />
+        )}
+        {slide.mediaType === 'video' && slide.videoUrl && !mediaFailed ? (
           <video
             src={slide.videoUrl}
             autoPlay
             loop
             playsInline
+            onLoadedData={() => setMediaLoaded(true)}
+            onError={() => setMediaFailed(true)}
             style={{ filter: getCameraFilterCss(slide.filter) }}
-            className="absolute inset-0 h-full w-full object-cover opacity-95"
+            className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-300 ${
+              mediaLoaded ? 'opacity-95' : 'opacity-0'
+            }`}
           />
         ) : (
-          slide.imageUrl && (
+          slide.imageUrl &&
+          !mediaFailed && (
             <img
               src={slide.imageUrl}
               alt={slide.caption}
               referrerPolicy="no-referrer"
+              onLoad={() => setMediaLoaded(true)}
+              onError={() => setMediaFailed(true)}
               style={{ filter: getCameraFilterCss(slide.filter) }}
-              className="absolute inset-0 h-full w-full object-cover opacity-95"
+              className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-300 ${
+                mediaLoaded ? 'opacity-95' : 'opacity-0'
+              }`}
             />
           )
         )}
@@ -344,7 +454,29 @@ export function MeriarcViewerModal({
                 {author.initials}
               </div>
               <div className="min-w-0">
-                <p className="truncate text-[13px] font-semibold text-white">{author.name}</p>
+                <div className="flex items-center gap-1.5">
+                  <p className="truncate text-[13px] font-semibold text-white">{author.name}</p>
+                  <span
+                    className={`inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wide ${
+                      status === 'failed'
+                        ? 'bg-rose-500/25 text-rose-200'
+                        : status === 'uploading'
+                          ? 'bg-amber-400/25 text-amber-100'
+                          : 'bg-emerald-500/20 text-emerald-200'
+                    }`}
+                  >
+                    <span
+                      className={`h-1.5 w-1.5 rounded-full ${
+                        status === 'failed'
+                          ? 'bg-rose-400'
+                          : status === 'uploading'
+                            ? 'animate-pulse bg-amber-300'
+                            : 'bg-emerald-400'
+                      }`}
+                    />
+                    {status === 'failed' ? 'Failed' : status === 'uploading' ? 'Posting' : 'Live'}
+                  </span>
+                </div>
                 <p className="flex items-center gap-1.5 font-mono text-[9.5px] text-zinc-300">
                   <Orbit className="h-2.5 w-2.5 text-[#22d3ee]" />
                   <span>
@@ -354,33 +486,70 @@ export function MeriarcViewerModal({
                 </p>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close Meriarc viewer"
-              className="flex h-8 w-8 items-center justify-center rounded-full bg-black/45 text-white/90 backdrop-blur-md transition hover:bg-black/70"
-            >
-              <X className="h-4 w-4" />
-            </button>
+            <div className="flex items-center gap-1.5">
+              {status === 'failed' && onRetrySlide && (
+                <button
+                  type="button"
+                  onClick={() => onRetrySlide(entry.id, slide.id)}
+                  aria-label="Retry posting slide"
+                  className="flex h-8 items-center gap-1 rounded-full bg-rose-500/25 px-2.5 text-[11px] font-semibold text-rose-100 backdrop-blur-md transition hover:bg-rose-500/40"
+                >
+                  <RotateCcw className="h-3 w-3" />
+                  Retry
+                </button>
+              )}
+              {isOwn && onDeleteSlide && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onDeleteSlide(entry.id, slide.id);
+                    if (safeSlides.length <= 1) onClose();
+                    else setSlideIndex((i) => Math.max(0, Math.min(i, safeSlides.length - 2)));
+                  }}
+                  aria-label="Delete slide"
+                  title="Delete slide"
+                  className="flex h-8 w-8 items-center justify-center rounded-full bg-black/45 text-rose-300 backdrop-blur-md transition hover:bg-rose-500/30"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close Meriarc viewer"
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-black/45 text-white/90 backdrop-blur-md transition hover:bg-black/70"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
           </div>
         </div>
 
-        {/* Interactive Slide Area with Left/Right Tap Zones */}
-        <div className="relative z-10 flex flex-1 items-center justify-center px-6">
+        {/* Interactive Slide Area with Left/Right Tap Zones & Double-Tap Burst */}
+        <div
+          onClick={handleStageDoubleTap}
+          className="relative z-10 flex flex-1 items-center justify-center px-6"
+        >
           <button
             type="button"
-            onClick={goPrev}
+            onClick={(e) => {
+              e.stopPropagation();
+              goPrev();
+            }}
             aria-label="Previous slide"
             className="absolute inset-y-0 left-0 w-1/3 cursor-pointer"
           />
           <button
             type="button"
-            onClick={goNext}
+            onClick={(e) => {
+              e.stopPropagation();
+              goNext();
+            }}
             aria-label="Next slide"
             className="absolute inset-y-0 right-0 w-1/3 cursor-pointer"
           />
 
-          {entry.slides.length > 1 && (
+          {safeSlides.length > 1 && (
             <>
               <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 rounded-full bg-black/35 p-1 text-white/60">
                 <ChevronLeft className="h-4 w-4" />
@@ -392,14 +561,28 @@ export function MeriarcViewerModal({
           )}
 
           {floatingEmoji && (
-            <span className="mrdn-reaction-pop pointer-events-none text-5xl drop-shadow-[0_10px_24px_rgba(0,0,0,0.85)]">
+            <span
+              key={burstKey}
+              className="mrdn-burst-pop pointer-events-none select-none text-6xl drop-shadow-[0_12px_28px_rgba(0,0,0,0.9)]"
+            >
               {floatingEmoji}
             </span>
           )}
         </div>
 
-        {/* Caption + Reactions + Reply to Meriarc Input */}
-        <div className="relative z-20 space-y-3 px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:pb-4">
+        {/* Caption + Counters + Reactions + Reply to Meriarc Input */}
+        <div className="relative z-20 space-y-2.5 px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:pb-4">
+          <div className="flex items-center gap-2 px-1 text-[11px] font-medium text-white/80">
+            <span className="inline-flex items-center gap-1 rounded-full bg-black/45 px-2 py-0.5 backdrop-blur-md">
+              <Eye className="h-3 w-3 text-[#22d3ee]" />
+              <span className="tabular-nums">{viewerCount}</span>
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-full bg-black/45 px-2 py-0.5 backdrop-blur-md">
+              <Heart className="h-3 w-3 text-rose-400" />
+              <span className="tabular-nums">{totalReactions}</span>
+            </span>
+            <span className="ml-auto text-[10px] text-white/55">Double-tap to react</span>
+          </div>
           <p
             className={`rounded-2xl border border-white/[0.1] bg-black/45 px-3.5 py-2.5 leading-relaxed text-zinc-100 backdrop-blur-md ${
               slide.captionStyle === 'mono'

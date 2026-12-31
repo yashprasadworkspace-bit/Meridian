@@ -235,10 +235,31 @@ export function MeridianWorkspace({
   // TODO: wire Supabase Storage + 24h expiry timestamp
   const [meriarcs, setMeriarcs] = useState<MeriarcEntry[]>(() => {
     try {
-      const saved = typeof window !== 'undefined' ? window.localStorage.getItem('meridian_meriarcs_v1') : null;
+      const saved =
+        typeof window !== 'undefined' ? window.localStorage.getItem('meridian_meriarcs_v1') : null;
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed)) {
+          const sanitized = parsed
+            .filter(
+              (entry): entry is MeriarcEntry =>
+                Boolean(entry) &&
+                typeof entry.id === 'string' &&
+                Array.isArray(entry.slides) &&
+                entry.slides.length > 0
+            )
+            .map((entry) => ({
+              ...entry,
+              slides: entry.slides.map((s) => ({
+                ...s,
+                // Strip ephemeral blob: URLs that cannot survive a full page reload
+                imageUrl: s.imageUrl?.startsWith('blob:') ? undefined : s.imageUrl,
+                videoUrl: s.videoUrl?.startsWith('blob:') ? undefined : s.videoUrl,
+                status: s.status ?? 'live',
+              })),
+            }));
+          if (sanitized.length > 0) return sanitized;
+        }
       }
     } catch {
       // Ignore storage errors
@@ -772,10 +793,15 @@ export function MeridianWorkspace({
       captionStyle: slide.captionStyle,
       audience: slide.audience,
       timestamp: nowISO(),
+      status: 'live' as const,
+      viewerCount: 0,
+      reactionCount: 0,
     };
+    let targetEntryId = 'arc-you';
     setMeriarcs((prev) => {
       const existing = prev.find((a) => a.memberId === currentUser.id);
       if (existing) {
+        targetEntryId = existing.id;
         return prev.map((a) =>
           a.memberId === currentUser.id
             ? { ...a, viewed: false, expiresInLabel: '24h left', slides: [...a.slides, newSlide] }
@@ -793,7 +819,7 @@ export function MeridianWorkspace({
         ...prev,
       ];
     });
-    setActiveMeriarcId('arc-you');
+    setActiveMeriarcId(targetEntryId);
     showToast('Meriarc posted');
   };
 
@@ -3527,6 +3553,35 @@ export function MeridianWorkspace({
           <MeriarcViewerModal
             entry={entry}
             author={author}
+            isOwn={entry.memberId === currentUser.id}
+            onDeleteSlide={(entryId, slideId) => {
+              setMeriarcs((prev) =>
+                prev
+                  .map((arc) =>
+                    arc.id === entryId
+                      ? { ...arc, slides: arc.slides.filter((s) => s.id !== slideId) }
+                      : arc
+                  )
+                  .filter((arc) => arc.slides.length > 0)
+              );
+              showToast('Slide deleted');
+            }}
+            onReactSlide={(entryId, slideId) => {
+              setMeriarcs((prev) =>
+                prev.map((arc) =>
+                  arc.id === entryId
+                    ? {
+                        ...arc,
+                        slides: arc.slides.map((s) =>
+                          s.id === slideId
+                            ? { ...s, reactionCount: (s.reactionCount ?? 0) + 1 }
+                            : s
+                        ),
+                      }
+                    : arc
+                )
+              );
+            }}
             onReply={handleReplyToMeriarc}
             onClose={() => setActiveMeriarcId(null)}
           />

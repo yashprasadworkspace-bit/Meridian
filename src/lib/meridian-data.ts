@@ -278,6 +278,7 @@ export type UserActivity = 'viewing-meriarc' | 'sending-merishot' | null;
 
 export type MeriarcCaptionStyle = 'sans' | 'mono' | 'editorial';
 export type MeriarcAudience = 'all' | 'close';
+export type MeriarcPostStatus = 'uploading' | 'live' | 'failed';
 
 export interface MeriarcSlide {
   id: string;
@@ -290,6 +291,9 @@ export interface MeriarcSlide {
   captionStyle?: MeriarcCaptionStyle;
   audience?: MeriarcAudience;
   timestamp: string;
+  status?: MeriarcPostStatus;
+  viewerCount?: number;
+  reactionCount?: number;
 }
 
 export interface MeriarcEntry {
