@@ -317,21 +317,22 @@ export function MeridianMomentsHub({
 
   const handleToggleHobby = (hobbyId: string) => {
     triggerHaptic(8);
-    setSelectedHobbies((prev) => {
-      const exists = prev.includes(hobbyId);
-      let next: string[];
-      if (exists) next = prev.filter((id) => id !== hobbyId);
-      else if (prev.length >= 6) {
-        onNotify('Pick up to 6 hobbies');
-        return prev;
-      } else next = [...prev, hobbyId];
-      try {
-        window.localStorage.setItem(HOBBIES_STORAGE_KEY, JSON.stringify(next));
-      } catch {
-        // Ignore storage limits
-      }
-      return next;
-    });
+    const exists = selectedHobbies.includes(hobbyId);
+    let next: string[];
+    if (exists) {
+      next = selectedHobbies.filter((id) => id !== hobbyId);
+    } else if (selectedHobbies.length >= 6) {
+      onNotify('Pick up to 6 hobbies');
+      return;
+    } else {
+      next = [...selectedHobbies, hobbyId];
+    }
+    setSelectedHobbies(next);
+    try {
+      window.localStorage.setItem(HOBBIES_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // Ignore storage limits
+    }
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -402,26 +403,24 @@ export function MeridianMomentsHub({
   const handleCycleAudience = (postId: string) => {
     triggerHaptic(8);
     const order: PostAudience[] = ['public', 'close', 'private'];
+    const currentPost = posts.find((p) => p.id === postId);
+    if (!currentPost) return;
+    const nextAudience = order[(order.indexOf(currentPost.audience) + 1) % order.length];
     setPosts((prev) =>
-      prev.map((p) => {
-        if (p.id !== postId) return p;
-        const nextAudience = order[(order.indexOf(p.audience) + 1) % order.length];
-        onNotify(`Visibility: ${getAudienceMeta(nextAudience).label}`);
-        return { ...p, audience: nextAudience };
-      })
+      prev.map((p) => (p.id === postId ? { ...p, audience: nextAudience } : p))
     );
+    onNotify(`Visibility: ${getAudienceMeta(nextAudience).label}`);
   };
 
   const handleTogglePin = (postId: string) => {
     triggerHaptic(8);
+    const currentPost = posts.find((p) => p.id === postId);
+    if (!currentPost) return;
+    const nextPinned = !currentPost.pinned;
     setPosts((prev) =>
-      prev.map((p) => {
-        if (p.id !== postId) return p;
-        const nextPinned = !p.pinned;
-        onNotify(nextPinned ? 'Pinned to top' : 'Unpinned post');
-        return { ...p, pinned: nextPinned };
-      })
+      prev.map((p) => (p.id === postId ? { ...p, pinned: nextPinned } : p))
     );
+    onNotify(nextPinned ? 'Pinned to top' : 'Unpinned post');
   };
 
   const handleReactEmoji = (postId: string, emoji: string) => {
