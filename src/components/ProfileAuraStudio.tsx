@@ -354,7 +354,7 @@ export function FriendPublicStoriesAndStudioCard({
             <p className="mb-1.5 text-[11.5px] font-medium text-[#525E66] dark:text-[#B6B0A4]">
               Usually reachable
             </p>
-            <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               {BEST_TIME_PRESETS.map((slot) => {
                 const selected = extras.bestTime === slot;
                 return (

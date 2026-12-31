@@ -1428,12 +1428,12 @@ export function ProfileSettingsModal({
       aria-modal="true"
       aria-label="Edit Profile"
       onClick={onClose}
-      className="mrdn-backdrop-in fixed inset-0 z-50 flex items-end justify-center bg-[#161e2f]/55 p-0 backdrop-blur-xl dark:bg-[#1B1E23]/92 sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-[#161e2f]/65 p-0 backdrop-blur-md dark:bg-[#1B1E23]/92 sm:items-center sm:p-4"
     >
       <form
         onSubmit={(event) => void handleSubmit(event)}
         onClick={(e) => e.stopPropagation()}
-        className="mrdn-modal-in meridian-scroll-subtle max-h-[90dvh] w-full max-w-[410px] overflow-y-auto rounded-t-[30px] border border-white/85 bg-white shadow-[0_28px_80px_rgba(22,30,47,0.22),inset_0_1px_0_rgba(255,255,255,0.95)] dark:border-white/[0.12] dark:bg-[#2B343B] dark:shadow-[0_28px_80px_rgba(0,0,0,0.82),inset_0_1px_0_rgba(182,176,164,0.12)] sm:rounded-[30px]"
+        className="meridian-scroll-subtle max-h-[90dvh] w-full max-w-[410px] overflow-y-auto rounded-t-[30px] border border-white/85 bg-white shadow-[0_28px_80px_rgba(22,30,47,0.22)] dark:border-white/[0.12] dark:bg-[#2B343B] dark:shadow-[0_28px_80px_rgba(0,0,0,0.82)] sm:rounded-[30px]"
       >
         {/* Live Profile Card Preview Banner */}
         <div
