@@ -700,9 +700,9 @@ export function FriendProfileDrawer({
         <div className="relative z-10 px-4">
           {/* Overlapping Avatar + Accent Ring + Presence Dot */}
           <div className="mb-2.5 flex items-end justify-between gap-3">
-            <div className="relative -mt-9 inline-flex rounded-full bg-white p-[3px] shadow-lg dark:bg-[#2B343B]">
+            <div className="relative -mt-9 inline-flex rounded-full bg-white p-[3px] dark:bg-[#2B343B]">
               <span
-                style={{ boxShadow: friend.moodAura ? aura.glowShadow : `0 0 0 2.5px ${accentHex}` }}
+                style={{ boxShadow: `0 0 0 2px ${friend.moodAura ? aura.color : accentHex}` }}
                 className="rounded-full"
               >
                 <MonogramBadge
@@ -721,106 +721,65 @@ export function FriendProfileDrawer({
               />
             </div>
 
-            {/* Compact Stats Pills */}
-            <div className="mt-2 flex items-center gap-1.5 pb-0.5">
-              <div className="rounded-xl border border-[#161E2F]/[0.08] bg-[#161E2F]/[0.04] px-2.5 py-1 text-center dark:border-white/[0.08] dark:bg-[#1B1E23]">
-                <p className="font-mono text-[12px] font-bold leading-none tabular-nums">
+            {/* Clean inline stats */}
+            <div className="mt-2 flex items-baseline gap-3 pb-1 text-[12px] text-[#525E66] dark:text-[#B6B0A4]">
+              <span>
+                <strong className="font-semibold text-[#161E2F] dark:text-[#F2F0EC]">
                   {friendPosts.length}
-                </p>
-                <p className="mt-0.5 text-[9px] uppercase tracking-wider text-[#384358] dark:text-[#B6B0A4]">
-                  Posts
-                </p>
-              </div>
-              <div className="rounded-xl border border-[#161E2F]/[0.08] bg-[#161E2F]/[0.04] px-2.5 py-1 text-center dark:border-white/[0.08] dark:bg-[#1B1E23]">
-                <p className="font-mono text-[12px] font-bold leading-none tabular-nums">
+                </strong>{' '}
+                posts
+              </span>
+              <span>
+                <strong className="font-semibold text-[#161E2F] dark:text-[#F2F0EC]">
                   {hobbies.length}
-                </p>
-                <p className="mt-0.5 text-[9px] uppercase tracking-wider text-[#384358] dark:text-[#B6B0A4]">
-                  Hobbies
-                </p>
-              </div>
+                </strong>{' '}
+                hobbies
+              </span>
             </div>
           </div>
 
           {/* Identity Block */}
-          <div className="mb-3">
-            <div className="flex flex-wrap items-center gap-1.5">
+          <div className="mb-3.5">
+            <div className="flex flex-wrap items-baseline gap-2">
               <h3
                 style={{ fontFamily: 'var(--font-display)' }}
-                className="truncate text-[18px] font-bold leading-tight"
+                className="truncate text-[19px] font-semibold tracking-[-0.02em] leading-tight"
               >
                 {friend.displayName}
               </h3>
-              <span
-                aria-hidden="true"
-                style={{ backgroundColor: accentHex }}
-                className="h-2 w-2 shrink-0 rounded-full"
-              />
               {friend.signatureTitle && (
-                <span
-                  style={{ color: aura.color }}
-                  className="rounded-full border border-white/[0.10] bg-[#1B1E23]/80 px-2 py-0.5 text-[9.5px] font-semibold"
-                >
+                <span className="text-[12px] text-[#525E66] dark:text-[#B6B0A4]">
                   {friend.signatureTitle}
                 </span>
               )}
             </div>
 
-            {(friend.bestTime || friend.replyStyle || friend.moodAura) && (
-              <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[10px]">
-                {friend.moodAura && (
-                  <span
-                    style={{ color: aura.color }}
-                    className="inline-flex items-center gap-1 rounded-full bg-[#161E2F]/[0.06] px-2 py-0.5 font-semibold dark:bg-[#1B1E23]"
-                  >
-                    <span
-                      style={{ backgroundColor: aura.color }}
-                      className="h-1.5 w-1.5 rounded-full"
-                    />
-                    {aura.label} Aura
-                  </span>
-                )}
-                {friend.bestTime && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[#161E2F]/[0.06] px-2 py-0.5 font-medium text-[#384358] dark:bg-[#1B1E23] dark:text-[#B6B0A4]">
-                    <Clock className="h-2.5 w-2.5 text-[#10B981]" />
-                    {friend.bestTime}
-                  </span>
-                )}
-                {friend.replyStyle && (
-                  <span className="rounded-full bg-[#161E2F]/[0.06] px-2 py-0.5 font-medium text-[#384358] dark:bg-[#1B1E23] dark:text-[#B6B0A4]">
-                    {friend.replyStyle}
-                  </span>
-                )}
-              </div>
-            )}
-
-            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] text-[#384358] dark:text-[#B6B0A4]">
-              <span>{friend.handle ? `@${friend.handle}` : 'Meridian Member'}</span>
-              {friend.pronouns && (
-                <>
-                  <span>·</span>
-                  <span>{friend.pronouns}</span>
-                </>
-              )}
-              {friend.location && (
-                <>
-                  <span>·</span>
-                  <span className="inline-flex items-center gap-0.5">
-                    <MapPin className="h-3 w-3" />
-                    {friend.location}
-                  </span>
-                </>
-              )}
+            <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[12.5px] text-[#525E66] dark:text-[#B6B0A4]">
+              <span>{friend.handle ? `@${friend.handle}` : 'Member'}</span>
+              {friend.pronouns && <span>· {friend.pronouns}</span>}
+              {friend.location && <span>· {friend.location}</span>}
             </div>
+
+            {(friend.bestTime || friend.replyStyle || friend.moodAura) && (
+              <p className="mt-1.5 text-[12px] text-[#525E66] dark:text-[#B6B0A4]">
+                {[
+                  friend.moodAura ? aura.label : null,
+                  friend.bestTime || null,
+                  friend.replyStyle || null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </p>
+            )}
 
             {/* Full Bio */}
             {friend.status ? (
-              <p className="mt-2 whitespace-pre-wrap text-[12.5px] leading-relaxed text-[#161E2F]/90 dark:text-[#F2F0EC]/92">
+              <p className="mt-2 whitespace-pre-wrap text-[13px] leading-relaxed text-[#161E2F] dark:text-[#F2F0EC]">
                 {friend.status}
               </p>
             ) : (
-              <p className="mt-2 text-[12px] italic text-[#384358]/75 dark:text-[#B6B0A4]/75">
-                No bio added yet.
+              <p className="mt-2 text-[12.5px] text-[#525E66]/80 dark:text-[#B6B0A4]/75">
+                No bio yet.
               </p>
             )}
 
@@ -830,7 +789,7 @@ export function FriendProfileDrawer({
                 href={safeLink}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="mt-1.5 inline-flex max-w-full items-center gap-1 text-[11.5px] font-medium text-[#059669] hover:underline dark:text-[#10B981]"
+                className="mt-1.5 inline-flex max-w-full items-center gap-1 text-[12px] font-medium text-[#161E2F] underline-offset-2 hover:underline dark:text-[#B6B0A4]"
               >
                 <Link2 className="h-3 w-3 shrink-0" />
                 <span className="truncate">{friend.link}</span>
@@ -839,39 +798,35 @@ export function FriendProfileDrawer({
             )}
           </div>
 
-            {/* Live Rich Presence Activity */}
           {friend.activity && <FriendActivityPreview activity={friend.activity} />}
 
-          {/* One-Tap Icebreaker Starter */}
+          {/* Quiet Prompt Row */}
           {friend.icebreaker && (
             <button
               type="button"
               onClick={() => {
-                triggerHaptic(8);
+                triggerHaptic(6);
                 onMessageFriend({
                   name: friend.handle ? `@${friend.handle}` : friend.displayName,
                 });
-                onNotify(`Icebreaker ready for ${friend.displayName}!`);
                 onClose();
               }}
-              className="mb-3 flex w-full items-center justify-between gap-2 rounded-2xl border border-[#161E2F]/[0.08] bg-[#161E2F]/[0.04] px-3 py-2 text-left transition-transform active:scale-[0.98] dark:border-white/[0.08] dark:bg-[#1B1E23]"
+              className="mb-3.5 flex w-full items-center justify-between gap-3 border-y border-[#161E2F]/[0.07] py-2.5 text-left transition-opacity active:opacity-75 dark:border-white/[0.08]"
             >
               <div className="min-w-0">
-                <p className="text-[9.5px] font-semibold uppercase tracking-[0.1em] text-[#384358] dark:text-[#B6B0A4]">
-                  Ask me about
-                </p>
-                <p className="truncate text-[12px] font-medium text-[#161E2F] dark:text-[#F2F0EC]">
-                  &ldquo;{friend.icebreaker}&rdquo;
+                <p className="text-[11px] text-[#525E66] dark:text-[#B6B0A4]">Prompt</p>
+                <p className="truncate text-[12.5px] font-medium text-[#161E2F] dark:text-[#F2F0EC]">
+                  {friend.icebreaker}
                 </p>
               </div>
-              <span className="shrink-0 rounded-full bg-[#161E2F] px-2.5 py-1 text-[10px] font-semibold text-white dark:bg-[#B6B0A4] dark:text-[#1B1E23]">
+              <span className="shrink-0 text-[12px] font-medium text-[#161E2F] dark:text-[#B6B0A4]">
                 Reply
               </span>
             </button>
           )}
 
-          {/* Quick Action Buttons */}
-          <div className="mb-3 grid grid-cols-4 gap-1.5">
+          {/* Action Bar */}
+          <div className="mb-4 grid grid-cols-4 gap-2">
             <button
               type="button"
               onClick={() => {
@@ -880,43 +835,31 @@ export function FriendProfileDrawer({
                 });
                 onClose();
               }}
-              className="inline-flex h-9 items-center justify-center gap-1 rounded-xl bg-[#161E2F] text-[11.5px] font-semibold text-white transition-transform active:scale-[0.96] dark:bg-[#B6B0A4] dark:text-[#1B1E23]"
+              className="inline-flex h-9 items-center justify-center gap-1 rounded-full bg-[#161E2F] text-[12px] font-medium text-white transition-opacity active:opacity-85 dark:bg-[#B6B0A4] dark:text-[#1B1E23]"
             >
-              <MessageCircle className="h-3.5 w-3.5" />
-              <span>DM</span>
+              <span>Message</span>
             </button>
             <button
               type="button"
               onClick={handleToggleFollow}
-              className={`inline-flex h-9 items-center justify-center gap-1 rounded-xl border text-[11px] font-semibold transition-transform active:scale-[0.96] ${
+              className={`inline-flex h-9 items-center justify-center gap-1 rounded-full text-[12px] font-medium transition-colors ${
                 following
-                  ? 'border-[#10B981]/35 bg-[#10B981]/15 text-[#059669] dark:text-[#10B981]'
-                  : 'border-[#161E2F]/12 bg-[#161E2F]/[0.04] dark:border-white/[0.10] dark:bg-[#1B1E23] dark:text-[#F2F0EC]'
+                  ? 'bg-[#10B981]/15 text-[#059669] dark:text-[#34D399]'
+                  : 'bg-[#161E2F]/[0.06] text-[#161E2F] dark:bg-[#1B1E23] dark:text-[#F2F0EC]'
               }`}
             >
-              {following ? (
-                <>
-                  <UserCheck className="h-3.5 w-3.5" />
-                  <span>Added</span>
-                </>
-              ) : (
-                <>
-                  <UserPlus className="h-3.5 w-3.5" />
-                  <span>Follow</span>
-                </>
-              )}
+              <span>{following ? 'Following' : 'Follow'}</span>
             </button>
             <button
               type="button"
               onClick={() => {
-                triggerHaptic(10);
+                triggerHaptic(8);
                 setWaved(true);
-                onNotify(`Waved at ${friend.displayName}!`);
+                onNotify(`Waved at ${friend.displayName}`);
               }}
-              className="inline-flex h-9 items-center justify-center gap-1 rounded-xl border border-[#161E2F]/12 bg-[#161E2F]/[0.04] text-[11px] font-semibold transition-transform active:scale-[0.96] dark:border-white/[0.10] dark:bg-[#1B1E23] dark:text-[#F2F0EC]"
+              className="inline-flex h-9 items-center justify-center rounded-full bg-[#161E2F]/[0.06] text-[12px] font-medium text-[#161E2F] transition-opacity active:opacity-80 dark:bg-[#1B1E23] dark:text-[#F2F0EC]"
             >
-              <Hand className="h-3.5 w-3.5 text-[#10B981]" />
-              <span>{waved ? 'Sent!' : 'Wave'}</span>
+              <span>{waved ? 'Waved' : 'Wave'}</span>
             </button>
             <button
               type="button"
@@ -924,15 +867,14 @@ export function FriendProfileDrawer({
                 onClose();
                 onInviteWatch?.();
               }}
-              className="inline-flex h-9 items-center justify-center gap-1 rounded-xl border border-[#161E2F]/12 bg-[#161E2F]/[0.04] text-[11px] font-semibold transition-transform active:scale-[0.96] dark:border-white/[0.10] dark:bg-[#1B1E23] dark:text-[#F2F0EC]"
+              className="inline-flex h-9 items-center justify-center rounded-full bg-[#161E2F]/[0.06] text-[12px] font-medium text-[#161E2F] transition-opacity active:opacity-80 dark:bg-[#1B1E23] dark:text-[#F2F0EC]"
             >
-              <Tv className="h-3.5 w-3.5 text-[#B6B0A4]" />
               <span>Watch</span>
             </button>
           </div>
 
-          {/* Profile Tabs: Posts | Stories (24h) | About */}
-          <div className="mb-3 grid grid-cols-3 rounded-full border border-[#161E2F]/[0.08] bg-[#161E2F]/[0.05] p-1 dark:border-white/[0.08] dark:bg-[#1B1E23]">
+          {/* Clean Underline Tab Bar */}
+          <div className="mb-3.5 grid grid-cols-3 border-b border-[#161E2F]/[0.08] dark:border-white/[0.08]">
             {(
               [
                 { id: 'posts', label: `Posts (${friendPosts.length})` },
@@ -944,23 +886,28 @@ export function FriendProfileDrawer({
                 key={tab.id}
                 type="button"
                 onClick={() => setFriendTab(tab.id)}
-                className={`h-8 rounded-full text-[11.5px] font-semibold transition-colors ${
+                className={`relative pb-2.5 text-[12.5px] font-medium transition-colors ${
                   friendTab === tab.id
-                    ? 'bg-[#161E2F] text-white dark:bg-[#B6B0A4] dark:text-[#1B1E23]'
-                    : 'text-[#384358] dark:text-[#B6B0A4]'
+                    ? 'text-[#161E2F] dark:text-[#F2F0EC]'
+                    : 'text-[#525E66] dark:text-[#B6B0A4]'
                 }`}
               >
                 {tab.label}
+                {friendTab === tab.id && (
+                  <span className="absolute inset-x-4 bottom-0 h-[2px] rounded-full bg-[#161E2F] dark:bg-[#B6B0A4]" />
+                )}
               </button>
             ))}
           </div>
 
           {friendTab === 'posts' ? (
             friendPosts.length === 0 ? (
-              <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-[#161E2F]/15 bg-[#161E2F]/[0.03] px-4 py-5 text-center dark:border-white/[0.12] dark:bg-[#1B1E23]/75">
-                <p className="text-[12.5px] font-semibold">No public posts yet</p>
-                <p className="text-[11px] text-[#384358] dark:text-[#B6B0A4]">
-                  When {friend.displayName} shares a Public post (with live Firestore rules enabled), it shows up right here.
+              <div className="py-6 text-center">
+                <p className="text-[13px] font-medium text-[#161E2F] dark:text-[#F2F0EC]">
+                  No public posts yet
+                </p>
+                <p className="mt-1 text-[12px] text-[#525E66] dark:text-[#B6B0A4]">
+                  Public posts shared by {friend.displayName} appear here.
                 </p>
                 {onChallengeGame && (
                   <button
@@ -1008,89 +955,82 @@ export function FriendProfileDrawer({
               </div>
             )
           ) : friendTab === 'stories' ? (
-            <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-[#161E2F]/15 bg-[#161E2F]/[0.03] px-4 py-5 text-center dark:border-white/[0.12] dark:bg-[#1B1E23]/75">
-              <p className="text-[12.5px] font-semibold">No active 24h story</p>
-              <p className="text-[11px] text-[#384358] dark:text-[#B6B0A4]">
-                Send a wave or DM {friend.displayName} to share a quick moment!
+            <div className="py-6 text-center">
+              <p className="text-[13px] font-medium text-[#161E2F] dark:text-[#F2F0EC]">
+                No active stories
+              </p>
+              <p className="mt-1 text-[12px] text-[#525E66] dark:text-[#B6B0A4]">
+                Stories posted in the last 24 hours appear here.
               </p>
             </div>
           ) : (
-            <div className="space-y-2.5">
-              {/* Hobbies & Interests */}
-              <div className="rounded-2xl border border-[#161E2F]/[0.08] bg-[#161E2F]/[0.03] p-3 dark:border-white/[0.08] dark:bg-[#1B1E23]">
-                <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#384358] dark:text-[#B6B0A4]">
-                  Hobbies &amp; Interests
+            <div className="space-y-4">
+              {/* Hobbies */}
+              <div>
+                <p className="mb-2 text-[11.5px] font-medium text-[#525E66] dark:text-[#B6B0A4]">
+                  Interests
                 </p>
                 {hobbies.length > 0 ? (
                   <div className="flex flex-wrap gap-1.5">
                     {hobbies.map((hobby) => (
                       <span
                         key={hobby}
-                        className="rounded-full border border-[#161E2F]/10 bg-white px-2.5 py-0.5 text-[11px] font-medium dark:border-white/[0.10] dark:bg-[#2B343B] dark:text-[#F2F0EC]"
+                        className="rounded-full bg-[#161E2F]/[0.06] px-2.5 py-1 text-[11.5px] font-medium text-[#161E2F] dark:bg-[#1B1E23] dark:text-[#F2F0EC]"
                       >
                         {hobby}
                       </span>
                     ))}
                   </div>
                 ) : (
-                  <p className="text-[11.5px] text-[#384358] dark:text-[#B6B0A4]">
-                    No hobbies listed yet.
+                  <p className="text-[12px] text-[#525E66] dark:text-[#B6B0A4]">
+                    None listed yet.
                   </p>
                 )}
               </div>
 
-              {/* Member Info & Customization Summary */}
-              <div className="space-y-2 rounded-2xl border border-[#161E2F]/[0.08] bg-[#161E2F]/[0.03] p-3 text-[12px] dark:border-white/[0.08] dark:bg-[#1B1E23]">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-[#384358] dark:text-[#B6B0A4]">
-                    <Calendar className="h-3.5 w-3.5" />
-                    Member since
-                  </span>
-                  <span className="font-semibold">{memberSince}</span>
+              {/* Clean hairline details */}
+              <div className="divide-y divide-[#161E2F]/[0.07] border-y border-[#161E2F]/[0.07] text-[12.5px] dark:divide-white/[0.07] dark:border-white/[0.07]">
+                <div className="flex items-center justify-between py-2.5">
+                  <span className="text-[#525E66] dark:text-[#B6B0A4]">Member since</span>
+                  <span className="font-medium">{memberSince}</span>
                 </div>
                 {friend.pronouns && (
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[#384358] dark:text-[#B6B0A4]">Pronouns</span>
-                    <span className="font-semibold">{friend.pronouns}</span>
+                  <div className="flex items-center justify-between py-2.5">
+                    <span className="text-[#525E66] dark:text-[#B6B0A4]">Pronouns</span>
+                    <span className="font-medium">{friend.pronouns}</span>
                   </div>
                 )}
                 {friend.location && (
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 text-[#384358] dark:text-[#B6B0A4]">
-                      <MapPin className="h-3.5 w-3.5" />
-                      Location
-                    </span>
-                    <span className="font-semibold">{friend.location}</span>
+                  <div className="flex items-center justify-between py-2.5">
+                    <span className="text-[#525E66] dark:text-[#B6B0A4]">Location</span>
+                    <span className="font-medium">{friend.location}</span>
                   </div>
                 )}
-                <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-[#384358] dark:text-[#B6B0A4]">
-                    <Palette className="h-3.5 w-3.5" />
-                    Profile style
-                  </span>
-                  <span className="inline-flex items-center gap-1.5 font-semibold">
+                <div className="flex items-center justify-between py-2.5">
+                  <span className="text-[#525E66] dark:text-[#B6B0A4]">Banner style</span>
+                  <span className="inline-flex items-center gap-1.5 font-medium">
                     <span>{banner.label}</span>
                     <span
                       aria-hidden="true"
                       style={{ backgroundColor: accentHex }}
-                      className="h-3 w-3 rounded-full border border-white/25"
+                      className="h-2.5 w-2.5 rounded-full"
                     />
                   </span>
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-1.5">
+              <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   onClick={() => void handleCopyHandle()}
-                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-[#161E2F]/12 bg-[#161E2F]/[0.04] text-[11.5px] font-semibold dark:border-white/[0.10] dark:bg-[#1B1E23] dark:text-[#F2F0EC]"
+                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-full bg-[#161E2F]/[0.06] text-[12px] font-medium text-[#161E2F] transition-opacity active:opacity-80 dark:bg-[#1B1E23] dark:text-[#F2F0EC]"
                 >
                   {copiedHandle ? (
                     <Check className="h-3.5 w-3.5 text-[#10B981]" />
                   ) : (
                     <Copy className="h-3.5 w-3.5" />
                   )}
-                  <span>{copiedHandle ? 'Copied!' : 'Copy @handle'}</span>
+                  <span>{copiedHandle ? 'Copied' : 'Copy handle'}</span>
                 </button>
                 {onChallengeGame && (
                   <button
@@ -1099,10 +1039,9 @@ export function FriendProfileDrawer({
                       onClose();
                       onChallengeGame();
                     }}
-                    className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-[#161E2F] text-[11.5px] font-semibold text-white dark:bg-[#B6B0A4] dark:text-[#1B1E23]"
+                    className="inline-flex h-9 items-center justify-center gap-1.5 rounded-full bg-[#161E2F] text-[12px] font-medium text-white transition-opacity active:opacity-85 dark:bg-[#B6B0A4] dark:text-[#1B1E23]"
                   >
-                    <Gamepad2 className="h-3.5 w-3.5" />
-                    <span>Play Game</span>
+                    <span>Play game</span>
                   </button>
                 )}
               </div>

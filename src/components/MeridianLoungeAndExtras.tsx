@@ -40,38 +40,35 @@ export function ActiveNowStrip({
 }) {
   return (
     <div className="shrink-0 px-5 pb-2">
-      <div className="mb-1.5 flex items-center justify-between">
-        <span className="inline-flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[#384358] dark:text-[#B6B0A4]">
-          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#10B981]" />
-          Active Now
+      <div className="mb-2 flex items-center justify-between">
+        <span className="text-[12px] font-medium text-[#525E66] dark:text-[#B6B0A4]">
+          Active
         </span>
         <button
           type="button"
           onClick={() => {
-            triggerHaptic(8);
+            triggerHaptic(6);
             onJoinLounge();
           }}
-          className="inline-flex items-center gap-1 rounded-full bg-[#059669]/12 px-2 py-0.5 text-[10px] font-semibold text-[#059669] transition-transform active:scale-[0.95] dark:bg-[#10B981]/18 dark:text-[#10B981]"
+          className="text-[12px] font-medium text-[#161E2F] hover:underline dark:text-[#B6B0A4]"
         >
-          <Sparkles className="h-3 w-3" />
-          <span>Public Stories</span>
+          Stories
         </button>
       </div>
-      <div className="no-scrollbar flex items-center gap-3 overflow-x-auto pb-1">
+      <div className="no-scrollbar flex items-center gap-3.5 overflow-x-auto pb-1">
         {/* Friend Public Stories tile */}
         <button
           type="button"
           onClick={() => {
-            triggerHaptic(8);
+            triggerHaptic(6);
             onJoinLounge();
           }}
-          className="flex w-12 shrink-0 flex-col items-center gap-1 text-center transition-transform active:scale-[0.94]"
+          className="flex w-12 shrink-0 flex-col items-center gap-1 text-center transition-opacity active:opacity-75"
         >
-          <span className="relative flex h-11 w-11 items-center justify-center rounded-full border border-dashed border-[#B6B0A4]/75 bg-[#525E66]/25 text-[#161E2F] dark:text-[#F2F0EC]">
-            <Sparkles className="h-4 w-4 text-[#10B981]" />
-            <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-white bg-[#10B981] dark:border-[#2B343B]" />
+          <span className="relative flex h-11 w-11 items-center justify-center rounded-full border border-[#B6B0A4]/50 bg-[#1B1E23] text-[#F2F0EC]">
+            <Sparkles className="h-4 w-4 text-[#B6B0A4]" />
           </span>
-          <span className="w-12 truncate text-[10px] font-medium text-[#161E2F] dark:text-[#F2F0EC]">
+          <span className="w-12 truncate text-[10.5px] font-medium text-[#161E2F] dark:text-[#F2F0EC]">
             Stories
           </span>
         </button>

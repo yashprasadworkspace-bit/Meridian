@@ -421,24 +421,21 @@ export function FindFriendsModal({
             </div>
           ) : (
             <div className="space-y-3">
-              {/* Shareable Invite Card */}
-              <div className="rounded-3xl border border-[#161E2F]/[0.10] bg-[#161E2F]/[0.04] p-4 dark:border-[#B6B0A4]/25 dark:bg-[#1B1E23]">
+              {/* Invite Card */}
+              <div className="rounded-3xl bg-[#161E2F]/[0.04] p-4 dark:bg-[#1B1E23]">
                 <div className="flex items-center gap-3.5">
                   <InviteQrBadge seed={`${myHandle || myDisplayName}-${MERIDIAN_INVITE_CODE}`} />
                   <div className="min-w-0 flex-1">
-                    <span className="inline-flex items-center gap-1 rounded-full bg-[#059669]/12 px-2 py-0.5 font-mono text-[9.5px] font-semibold uppercase text-[#059669] dark:bg-[#10B981]/15 dark:text-[#10B981]">
-                      Invite Pass
-                    </span>
                     <p
                       style={{ fontFamily: 'var(--font-display)' }}
-                      className="mt-1.5 truncate text-[16px] font-bold text-[#161E2F] dark:text-[#F2F0EC]"
+                      className="truncate text-[16px] font-semibold text-[#161E2F] dark:text-[#F2F0EC]"
                     >
-                      {myDisplayName || 'Meridian Member'}
+                      {myDisplayName || 'Meridian'}
                     </p>
-                    <p className="truncate text-[12px] text-[#384358] dark:text-[#B6B0A4]">
-                      {myHandle ? `@${myHandle.replace(/^@+/, '')}` : 'YP Studio · Meridian'}
+                    <p className="mt-0.5 truncate text-[12.5px] text-[#525E66] dark:text-[#B6B0A4]">
+                      {myHandle ? `@${myHandle.replace(/^@+/, '')}` : 'Invite code'}
                     </p>
-                    <p className="mt-1 font-mono text-[11px] font-semibold tracking-wider text-[#541a2e] dark:text-[#B6B0A4]">
+                    <p className="mt-1.5 text-[12px] font-medium tracking-wide text-[#161E2F] dark:text-[#F2F0EC]">
                       {MERIDIAN_INVITE_CODE}
                     </p>
                   </div>
@@ -448,10 +445,10 @@ export function FindFriendsModal({
               <button
                 type="button"
                 onClick={() => void handleNativeShare()}
-                className="flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#161E2F] text-[13.5px] font-semibold text-white shadow-sm transition-transform active:scale-[0.98] dark:bg-[#B6B0A4] dark:text-[#1B1E23]"
+                className="flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#161E2F] text-[13.5px] font-medium text-white transition-opacity active:opacity-85 dark:bg-[#B6B0A4] dark:text-[#1B1E23]"
               >
                 <Share2 className="h-4 w-4" />
-                <span>Share Invite (Messages / Apps)</span>
+                <span>Share invite</span>
               </button>
 
               <div className="grid grid-cols-2 gap-2">
