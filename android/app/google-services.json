@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "1045740214979",
+    "project_id": "meridian-e3fa2",
+    "storage_bucket": "meridian-e3fa2.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1045740214979:android:ac51072a3b11d259b92076",
+        "android_client_info": {
+          "package_name": "com.yashprasad.meridian"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "1045740214979-4i5piff3fk5jlm8q7cc13fubn2ebmbq8.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDSagfUGRp4pyUpsnqtw0TPS2vKHPrpxyM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "1045740214979-4i5piff3fk5jlm8q7cc13fubn2ebmbq8.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
