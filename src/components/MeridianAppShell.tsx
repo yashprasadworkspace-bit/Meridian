@@ -60,12 +60,20 @@ import {
   X,
 } from 'lucide-react';
 import { FindFriendsModal } from '@/src/components/FindFriendsModal';
+import {
+  LiveIncomingPopup,
+  NotificationsSlideDrawer,
+  acceptFollowRequestUid,
+  loadOrSeedFollowRequests,
+  saveFollowRequests,
+  type FollowRequestItem,
+  type LivePopupPayload,
+} from '@/src/components/MeridianLivePopups';
 import { FriendPublicStoriesAndStudioCard } from '@/src/components/ProfileAuraStudio';
 import {
   DiscordActivityCard,
   DiscordActivityModal,
   FriendProfileDrawer,
-  FriendsStoriesAndPostsStrip,
   persistDiscordActivity,
   readStoredDiscordActivity,
   type DiscordActivityState,
@@ -73,12 +81,10 @@ import {
 import {
   ActiveNowStrip,
   HangoutLoungeModal,
-  MemoriesStreakCard,
   ScheduleMessageModal,
 } from '@/src/components/MeridianLoungeAndExtras';
 import { MeridianMomentsHub } from '@/src/components/MeridianMomentsFeed';
 import {
-  SocialBatteryCard,
   SpecialFeatureModal,
   SpecialMessageCard,
   parseSpecialMessage,
@@ -705,6 +711,55 @@ export function MeridianAppShell({
   const [specialModalKind, setSpecialModalKind] = useState<SpecialFeatureKind | null>(null);
   const [loungeOpen, setLoungeOpen] = useState(false);
   const [studioFriend, setStudioFriend] = useState<UserProfileDocument | null>(null);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [livePopup, setLivePopup] = useState<LivePopupPayload | null>(null);
+  const [followRequests, setFollowRequests] = useState<FollowRequestItem[]>([]);
+
+  useEffect(() => {
+    if (!currentUserId) return;
+    let active = true;
+    void loadOrSeedFollowRequests(currentUserId).then((list) => {
+      if (active) setFollowRequests(list);
+    });
+    return () => {
+      active = false;
+    };
+  }, [currentUserId]);
+
+  const pendingFollowCount = followRequests.filter((r) => r.status === 'pending').length;
+
+  const triggerDemoOrLivePopup = useCallback(
+    (kind: 'message' | 'voice' | 'video') => {
+      const sampleConv = conversations[0];
+      const sender = sampleConv?.name || 'YASH1';
+      if (kind === 'message') {
+        setLivePopup({
+          id: `pop-${Date.now()}`,
+          kind: 'message',
+          senderName: sender,
+          text: 'Hey! Free for a quick chat or game?',
+          conversationId: sampleConv?.id,
+        });
+      } else if (kind === 'voice') {
+        setLivePopup({
+          id: `pop-${Date.now()}`,
+          kind: 'voice',
+          senderName: sender,
+          text: 'Incoming voice call · Encrypted',
+          conversationId: sampleConv?.id,
+        });
+      } else {
+        setLivePopup({
+          id: `pop-${Date.now()}`,
+          kind: 'video',
+          senderName: sender,
+          text: 'Incoming video call · HD preview',
+          conversationId: sampleConv?.id,
+        });
+      }
+    },
+    [conversations]
+  );
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const [discordActivity, setDiscordActivity] = useState<DiscordActivityState | null>(() =>
     readStoredDiscordActivity()
@@ -935,6 +990,10 @@ export function MeridianAppShell({
         setNoteModalOpen(false);
         return;
       }
+      if (notificationsOpen) {
+        setNotificationsOpen(false);
+        return;
+      }
       if (findFriendsOpen) {
         setFindFriendsOpen(false);
         return;
@@ -1038,6 +1097,7 @@ export function MeridianAppShell({
     composerPlusOpen,
     createModalState.open,
     editProfileOpen,
+    notificationsOpen,
     findFriendsOpen,
     gamesOpen,
     leftMenuOpen,
@@ -2474,7 +2534,7 @@ export function MeridianAppShell({
               </h1>
             )}
 
-            <div className="flex shrink-0 items-center gap-2">
+            <div className="flex shrink-0 items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => {
@@ -2491,6 +2551,24 @@ export function MeridianAppShell({
               <button
                 type="button"
                 onClick={() => {
+                  triggerHaptic(8);
+                  setNotificationsOpen(true);
+                }}
+                aria-label="Open notifications"
+                title="Notifications & Follow Requests"
+                className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/90 bg-white/85 text-[#161e2f] shadow-[0_10px_30px_rgba(22,30,47,0.14)] backdrop-blur-2xl transition-[transform,background-color,border-color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-white/95 active:scale-[0.95] dark:border-[#B6B0A4]/18 dark:bg-[#1B1E23]/88 dark:text-[#F2F0EC] dark:shadow-2xl dark:hover:bg-[#525E66]/55"
+              >
+                <Bell className="h-[16px] w-[16px]" />
+                {pendingFollowCount > 0 && (
+                  <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#10B981] px-1 font-mono text-[9px] font-bold leading-none text-[#1B1E23]">
+                    {pendingFollowCount}
+                  </span>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
                   setLeftSearchOpen((prev) => !prev);
                   if (leftSearchOpen) setLeftSearchQuery('');
                 }}
@@ -2502,16 +2580,6 @@ export function MeridianAppShell({
                 }`}
               >
                 <Search className="h-[16px] w-[16px]" />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setCameraTarget('story')}
-                aria-label="Open camera"
-                title="merisnap camera"
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/90 bg-white/85 text-[#161e2f] shadow-[0_10px_30px_rgba(22,30,47,0.14)] backdrop-blur-2xl transition-[transform,background-color,border-color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-white/95 active:scale-[0.95] dark:border-[#B6B0A4]/18 dark:bg-[#1B1E23]/88 dark:text-[#F2F0EC] dark:shadow-2xl dark:hover:bg-[#525E66]/55"
-              >
-                <Camera className="h-[16px] w-[16px]" />
               </button>
 
               <div className="relative flex h-[50px] shrink-0 items-center" onClick={(e) => e.stopPropagation()}>
@@ -3376,26 +3444,6 @@ export function MeridianAppShell({
                   showToast('Activity cleared');
                 }}
               />
-
-              {/* Friends' Stories & Public Posts Strip */}
-              <FriendsStoriesAndPostsStrip
-                currentUserId={currentUserId}
-                onMessageFriend={(person) => handleOpenDirectMessage({ name: person.name })}
-                onChallengeGame={() => {
-                  setGamesInitialTab('chess');
-                  setGamesOpen(true);
-                }}
-                onInviteWatch={() => setWatchOpen(true)}
-                onNotify={showToast}
-              />
-
-              {/* Social Battery Widget (Updates Hub Bonus #6) */}
-              <SocialBatteryCard
-                onChange={(pct, label) => showToast(`Social battery: ${label} (${pct}%)`)}
-              />
-
-              {/* #5 Streak Flame & Memories Calendar Card */}
-              <MemoriesStreakCard messageCount={activeMessages.length} />
 
               {/* Instagram-style Daily Posts, Video Clips, Hobbies & Accent Theme Studio */}
               <MeridianMomentsHub
@@ -6154,8 +6202,8 @@ export function MeridianAppShell({
                 : 'hidden'
           }`}
         >
-          {/* Sticky Header (z-20) */}
-          <div className="relative z-20 flex shrink-0 items-center justify-between px-5 pb-2 pt-[calc(env(safe-area-inset-top,24px)+12px)] lg:pt-5">
+          {/* Sticky Header (z-50 so Profile options menu never sits under avatar camera button) */}
+          <div className="relative z-50 flex shrink-0 items-center justify-between px-5 pb-2 pt-[calc(env(safe-area-inset-top,24px)+12px)] lg:pt-5">
             <button
               type="button"
               onClick={() => {
@@ -7375,6 +7423,71 @@ export function MeridianAppShell({
               showToast('Passcode updated');
             }
           }}
+        />
+      )}
+
+      {/* Live Incoming Message / Voice Call / Video Call Pop-Up + Ringtone */}
+      <LiveIncomingPopup
+        popup={livePopup}
+        onReplyMessage={(pop) => {
+          setLivePopup(null);
+          if (pop.conversationId) {
+            handleSelectConversation(pop.conversationId);
+          } else {
+            handleOpenDirectMessage({ name: pop.senderName });
+          }
+        }}
+        onAcceptCall={(kind, callerName) => {
+          setLivePopup(null);
+          const match = conversations.find((c) => c.name === callerName) ?? conversations[0];
+          if (match) {
+            handleStartCall(match, kind);
+          } else {
+            setActiveCall({
+              conversationId: 'live-call',
+              name: callerName,
+              initials: getMonogramInitials(callerName),
+              tone: 'emerald',
+              kind,
+              isGroup: false,
+              isMinimized: false,
+            });
+          }
+        }}
+        onDismiss={() => setLivePopup(null)}
+      />
+
+      {/* Notifications Slide Drawer (Follow Requests Accept/Decline + Alert Tests) */}
+      {notificationsOpen && (
+        <NotificationsSlideDrawer
+          currentUserId={currentUserId}
+          requests={followRequests}
+          onAcceptRequest={(req) => {
+            acceptFollowRequestUid(req.uid);
+            const updated: FollowRequestItem[] = followRequests.map((item) =>
+              item.id === req.id ? { ...item, status: 'accepted' } : item
+            );
+            setFollowRequests(updated);
+            saveFollowRequests(updated);
+            triggerHaptic(12);
+            showToast(`Accepted ${req.displayName}'s follow request!`);
+            setLivePopup({
+              id: `pop-acc-${Date.now()}`,
+              kind: 'message',
+              senderName: req.displayName,
+              text: 'You are now connected — say hi!',
+            });
+          }}
+          onDeclineRequest={(req) => {
+            const updated: FollowRequestItem[] = followRequests.map((item) =>
+              item.id === req.id ? { ...item, status: 'declined' } : item
+            );
+            setFollowRequests(updated);
+            saveFollowRequests(updated);
+            showToast(`Declined ${req.displayName}`);
+          }}
+          onTriggerPopup={triggerDemoOrLivePopup}
+          onClose={() => setNotificationsOpen(false)}
         />
       )}
 
