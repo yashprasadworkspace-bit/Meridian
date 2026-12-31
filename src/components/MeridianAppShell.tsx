@@ -576,6 +576,20 @@ export function MeridianAppShell({
     setInternalSpotifyConnection(DISCONNECTED_SPOTIFY_STATE);
     persistSpotifyState(DISCONNECTED_SPOTIFY_STATE);
   }, [disconnectLiveSpotify, onDisconnectSpotify]);
+  useEffect(() => {
+    const uid = currentUserId || profile.id;
+    if (!uid) return;
+    if (liveSpotify.connected && liveSpotify.track) {
+      void updateUserNowPlaying(uid, {
+        title: liveSpotify.track.title,
+        artist: liveSpotify.track.artist,
+        isPlaying: Boolean(liveSpotify.isPlaying),
+        updatedAt: Date.now(),
+      }).catch(() => {});
+    } else if (liveSpotify.connected) {
+      void updateUserNowPlaying(uid, null).catch(() => {});
+    }
+  }, [currentUserId, profile.id, liveSpotify.connected, liveSpotify.isPlaying, liveSpotify.track?.title, liveSpotify.track?.artist]);
 
   const handleToggleSpotifyShare = useCallback(
     (share: boolean) => {
@@ -3078,9 +3092,22 @@ export function MeridianAppShell({
                                               }`}
                                             />
                                           )}
-                                          <span className="min-w-0 flex-1 truncate overflow-hidden text-ellipsis whitespace-nowrap">
+                                          {(conv as { nowPlaying?: { title: string; artist: string; isPlaying: boolean } }).nowPlaying?.isPlaying ? (
+                                            <span className="flex min-w-0 flex-1 items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
+                                              <span aria-hidden="true" className="flex h-3 shrink-0 items-end gap-[2px]">
+                                                <span className="mrdn-eq-bar h-2 w-[2px] rounded-full bg-emerald-400" />
+                                                <span style={{ animationDelay: '150ms' }} className="mrdn-eq-bar h-3 w-[2px] rounded-full bg-emerald-400" />
+                                                <span style={{ animationDelay: '300ms' }} className="mrdn-eq-bar h-1.5 w-[2px] rounded-full bg-emerald-400" />
+                                              </span>
+                                              <span className="min-w-0 truncate text-[12px] font-medium">
+                                                Listening to {(conv as { nowPlaying?: { title: string } }).nowPlaying?.title}
+                                              </span>
+                                            </span>
+                                          ) : (
+                                            <span className="min-w-0 flex-1 truncate overflow-hidden text-ellipsis whitespace-nowrap">
                                             {conv.lastMessage}
                                           </span>
+                                          )}
                                         </>
                                       )}
                                     </div>

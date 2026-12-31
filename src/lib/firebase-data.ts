@@ -899,3 +899,18 @@ export function getFirebaseAuthErrorMessage(error: unknown): string {
       return detailedMessage;
   }
 }
+
+export interface NowPlayingTrack {
+  title: string;
+  artist: string;
+  isPlaying: boolean;
+  updatedAt: number;
+}
+
+export async function updateUserNowPlaying(
+  uid: string,
+  track: NowPlayingTrack | null
+): Promise<void> {
+  if (!uid) return;
+  await setDoc(doc(db, 'users', uid), { nowPlaying: track }, { merge: true });
+}
