@@ -3778,7 +3778,15 @@ export function MeridianAppShell({
                     tone={activeConversation.tone}
                     sizeClassName={isDmActive ? 'h-11 w-11' : 'h-10 w-10'}
                     textClassName={isDmActive ? 'text-[13px]' : 'text-[12px]'}
-                    status={activeConversation.isOnline ? 'online' : 'offline'}
+                    status={
+                      isDmActive &&
+                      activeConversation.name.trim().toLowerCase() ===
+                        (profile.displayName || profile.name).trim().toLowerCase()
+                        ? presenceStatus
+                        : activeConversation.isOnline
+                          ? 'online'
+                          : 'offline'
+                    }
                     onlineRingClassName="ring-2 ring-white dark:ring-[#2B343B]"
                   />
                   {isDmActive && (
@@ -3808,6 +3816,18 @@ export function MeridianAppShell({
                     >
                       {activeConversation.name}
                     </h2>
+                    <StatusIndicator
+                      status={
+                        isDmActive &&
+                        activeConversation.name.trim().toLowerCase() ===
+                          (profile.displayName || profile.name).trim().toLowerCase()
+                          ? presenceStatus
+                          : activeConversation.isOnline
+                            ? 'online'
+                            : 'offline'
+                      }
+                      size="xs"
+                    />
                     {isDmActive && (
                       <span className="shrink-0 rounded-full border border-[#5865F2]/30 bg-[#5865F2]/12 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#4752C4] dark:border-[#5865F2]/40 dark:bg-[#5865F2]/25 dark:text-[#C9CDFB]">
                         DM
@@ -3842,29 +3862,11 @@ export function MeridianAppShell({
                         </span>
                       </button>
                     </div>
-                  ) : (
-                    <p
-                      className={`flex items-center gap-1.5 truncate text-[12px] font-medium ${
-                        activeConversation.isOnline
-                          ? 'text-[#059669] dark:text-[#23A55A]'
-                          : 'text-[#384358] dark:text-[#B6B0A4]'
-                      }`}
-                    >
-                      <StatusIndicator
-                        status={activeConversation.isOnline ? 'online' : 'offline'}
-                        size="xs"
-                      />
-                      <span className="truncate">
-                        {activeConversation.isOnline
-                          ? isDmActive
-                            ? 'Online'
-                            : activeConversation.memberListSubtitle ?? 'Online'
-                          : isDmActive
-                            ? 'Offline'
-                            : activeConversation.memberListSubtitle ?? 'Offline'}
-                      </span>
+                  ) : !isDmActive && activeConversation.memberListSubtitle ? (
+                    <p className="truncate text-[11.5px] text-[#525E66] dark:text-[#B6B0A4]">
+                      {activeConversation.memberListSubtitle}
                     </p>
-                  )}
+                  ) : null}
                 </div>
               </div>
             </div>
@@ -6623,17 +6625,7 @@ export function MeridianAppShell({
               <p className="mt-0.5 flex flex-wrap items-center justify-center gap-1.5 text-[12px] font-medium text-[#384358] dark:text-[#B6B0A4]/75">
                 <span>{drawerSubtitle}</span>
                 {profileSubject === 'me' && (
-                  <>
-                    <span aria-hidden="true">.</span>
-                    <span className="inline-flex items-center gap-1 text-[#161e2f] dark:text-[#F2F0EC]">
-                      <StatusIndicator status={presenceStatus} size="xs" />
-                      <span>
-                        {presenceStatus === 'online'
-                          ? 'Active now . Online'
-                          : presenceMeta.label}
-                      </span>
-                    </span>
-                  </>
+                  <StatusIndicator status={presenceStatus} size="xs" />
                 )}
               </p>
 
