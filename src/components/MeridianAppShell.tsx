@@ -1580,6 +1580,11 @@ export function MeridianAppShell({
     e.target.value = '';
     if (!file) return;
     const isVideo = file.type.startsWith('video/');
+    const maxBytes = isVideo ? 100 * 1024 * 1024 : 25 * 1024 * 1024;
+    if (file.size > maxBytes) {
+      showToast(isVideo ? 'Video must be under 100 MB' : 'Photo must be under 25 MB');
+      return;
+    }
     const encrypted = createEncryptedEnvelope(`${file.name}:${file.size}`, activeConversation.id);
     onSendMedia?.({
       conversationId: activeConversation.id,
@@ -4723,7 +4728,7 @@ export function MeridianAppShell({
                   disabled={!hasActiveConversation}
                   aria-label="More attachments"
                   aria-expanded={composerPlusOpen}
-                  className={`flex h-[50px] w-[50px] items-center justify-center rounded-full border border-white/90 bg-white/85 text-[#161e2f] shadow-[0_10px_30px_rgba(22,30,47,0.14)] backdrop-blur-2xl transition-[transform,background-color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-white/95 active:scale-[0.95] dark:border-[#B6B0A4]/18 dark:bg-[#1B1E23]/88 dark:text-[#F2F0EC] dark:shadow-2xl dark:hover:bg-[#525E66]/55 ${
+                  className={`flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-full border border-white/90 bg-white/85 text-[#161e2f] shadow-[0_10px_30px_rgba(22,30,47,0.14)] backdrop-blur-2xl transition-[transform,background-color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-white/95 active:scale-[0.95] dark:border-[#B6B0A4]/18 dark:bg-[#1B1E23]/88 dark:text-[#F2F0EC] dark:shadow-2xl dark:hover:bg-[#525E66]/55 ${
                     composerPlusOpen ? 'rotate-45' : 'rotate-0'
                   }`}
                 >
@@ -4765,6 +4770,11 @@ export function MeridianAppShell({
                       onClick={() => {
                         setComposerPlusOpen(false);
                         setWatchOpen(true);
+                        void onSendMessage?.({
+                          conversationId: activeConversation.id,
+                          senderName: profile.name || 'You',
+                          text: 'Started a Watch-Together room — tap Watch-Together to join!',
+                        });
                       }}
                       className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-[13px] text-[#161e2f] transition-colors hover:bg-[#161e2f]/[0.06] dark:text-[#F2F0EC] dark:hover:bg-[#525E66]/35"
                     >
@@ -4777,6 +4787,11 @@ export function MeridianAppShell({
                       onClick={() => {
                         setComposerPlusOpen(false);
                         setGamesOpen(true);
+                        void onSendMessage?.({
+                          conversationId: activeConversation.id,
+                          senderName: profile.name || 'You',
+                          text: 'Invited you to Play Game — tap Play Game to join!',
+                        });
                       }}
                       className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-[13px] text-[#161e2f] transition-colors hover:bg-[#161e2f]/[0.06] dark:text-[#F2F0EC] dark:hover:bg-[#525E66]/35"
                     >
