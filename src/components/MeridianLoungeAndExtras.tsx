@@ -54,23 +54,13 @@ export function ActiveNowStrip({
   const normalizedMe = (myDisplayName || '').trim().toLowerCase();
 
   return (
-    <div className="shrink-0 px-5 pb-2">
+    <div className="mt-1 shrink-0 border-t border-[#161e2f]/[0.06] px-4 pb-3 pt-2.5 dark:border-white/[0.06]">
       <div className="mb-2 flex items-center justify-between">
-        <span className="text-[12px] font-medium text-[#525E66] dark:text-[#B6B0A4]">
+        <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#525E66] dark:text-[#B6B0A4]">
           Active
         </span>
-        <button
-          type="button"
-          onClick={() => {
-            triggerHaptic(6);
-            onJoinLounge();
-          }}
-          className="text-[12px] font-medium text-[#161E2F] hover:underline dark:text-[#B6B0A4]"
-        >
-          Stories
-        </button>
       </div>
-      <div className="no-scrollbar flex items-center gap-3.5 overflow-x-auto pb-1">
+      <div className="no-scrollbar flex items-start gap-3 overflow-x-auto pb-0.5">
         {/* Story camera tile */}
         <button
           type="button"
@@ -79,12 +69,14 @@ export function ActiveNowStrip({
             onJoinLounge();
           }}
           aria-label="Open story camera"
-          className="flex w-12 shrink-0 flex-col items-center gap-1 text-center transition-opacity active:opacity-75"
+          className="flex w-[56px] shrink-0 flex-col items-center gap-1.5 text-center transition-opacity active:opacity-75"
         >
-          <span className="relative flex h-11 w-11 items-center justify-center rounded-full border border-[#B6B0A4]/50 bg-[#1B1E23] text-[#F2F0EC]">
-            <Camera className="h-4 w-4 text-[#B6B0A4]" />
+          <span className="flex h-[50px] w-[50px] items-center justify-center">
+            <span className="flex h-[44px] w-[44px] items-center justify-center rounded-full border border-[#B6B0A4]/50 bg-[#1B1E23] text-[#F2F0EC]">
+              <Camera className="h-4 w-4 text-[#B6B0A4]" />
+            </span>
           </span>
-          <span className="w-12 truncate text-[10.5px] font-medium text-[#161E2F] dark:text-[#F2F0EC]">
+          <span className="w-[56px] truncate text-[10.5px] font-medium leading-tight text-[#161E2F] dark:text-[#F2F0EC]">
             Stories
           </span>
         </button>
@@ -98,11 +90,11 @@ export function ActiveNowStrip({
             else onJoinLounge();
           }}
           aria-label={hasActiveStory ? 'View your published story' : 'Open story camera from your avatar'}
-          className={`flex w-12 shrink-0 flex-col items-center gap-1 text-center transition-transform active:scale-[0.94] ${
+          className={`flex w-[56px] shrink-0 flex-col items-center gap-1.5 text-center transition-transform active:scale-[0.94] ${
             storyJustPublished ? 'mrdn-story-publish-pop' : ''
           }`}
         >
-          <span className="relative inline-flex items-center justify-center">
+          <span className="relative inline-flex h-[50px] w-[50px] items-center justify-center">
             {hasActiveStory ? (
               <span className="relative inline-flex h-[50px] w-[50px] items-center justify-center rounded-full p-[2.5px]">
                 <span
@@ -126,7 +118,7 @@ export function ActiveNowStrip({
                 name={myDisplayName || 'You'}
                 initials={myInitials || 'YO'}
                 tone="amber"
-                sizeClassName="h-11 w-11"
+                sizeClassName="h-[44px] w-[44px]"
                 textClassName="text-[12px]"
               />
             )}
@@ -135,10 +127,10 @@ export function ActiveNowStrip({
               size="sm"
               withRing
               ringClassName="ring-2 ring-white dark:ring-[#2B343B]"
-              className="absolute -bottom-0.5 -right-0.5 z-10"
+              className="absolute bottom-0 right-0 z-10"
             />
           </span>
-          <span className="w-12 truncate text-[10px] font-medium text-[#161E2F] dark:text-[#F2F0EC]">
+          <span className="w-[56px] truncate text-[10.5px] font-medium leading-tight text-[#161E2F] dark:text-[#F2F0EC]">
             {hasActiveStory ? 'Your story' : 'You'}
           </span>
         </button>
@@ -160,14 +152,14 @@ export function ActiveNowStrip({
               key={conv.id}
               type="button"
               onClick={() => onSelectConversation(conv.id)}
-              className="flex w-12 shrink-0 flex-col items-center gap-1 text-center transition-transform active:scale-[0.94]"
+              className="flex w-[56px] shrink-0 flex-col items-center gap-1.5 text-center transition-transform active:scale-[0.94]"
             >
-              <span className="relative inline-flex">
+              <span className="relative inline-flex h-[50px] w-[50px] items-center justify-center">
                 <MonogramBadge
                   name={conv.name}
                   initials={conv.initials}
                   tone={conv.tone}
-                  sizeClassName="h-11 w-11"
+                  sizeClassName="h-[44px] w-[44px]"
                   textClassName="text-[12px]"
                 />
                 <StatusIndicator
@@ -175,10 +167,10 @@ export function ActiveNowStrip({
                   size="sm"
                   withRing
                   ringClassName="ring-2 ring-white dark:ring-[#2B343B]"
-                  className="absolute -bottom-0.5 -right-0.5"
+                  className="absolute bottom-0 right-0"
                 />
               </span>
-              <span className="w-12 truncate text-[10px] text-[#384358] dark:text-[#B6B0A4]">
+              <span className="w-[56px] truncate text-[10.5px] leading-tight text-[#384358] dark:text-[#B6B0A4]">
                 {conv.name}
               </span>
             </button>

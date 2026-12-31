@@ -2818,90 +2818,8 @@ export function MeridianAppShell({
           {/* CHATS & STORIES TAB */}
           {dockTab === 'chats' && (
             <div className="flex min-h-0 flex-1 flex-col">
-              {/* Rounded Square Liquid Glass Story Cards (Offset Unread Badges with top/right clearance) */}
-              <div className="no-scrollbar flex shrink-0 items-start gap-3 overflow-x-auto pb-3 pl-5 pr-5 pt-2.5">
-                {stories.map((story, idx) => {
-                  const hasSlides = story.slides.length > 0;
-                  const latestSlide = hasSlides ? story.slides[story.slides.length - 1] : null;
-                  return (
-                    <div
-                      key={story.id}
-                      style={{ animationDelay: `${idx * 35}ms` }}
-                      className="mrdn-row-in flex shrink-0 flex-col items-center gap-1.5 whitespace-nowrap"
-                    >
-                      {story.isMe ? (
-                        <button
-                          type="button"
-                          onClick={() => handleStoryClick(story)}
-                          aria-label={hasSlides ? 'View your merisnap' : 'Create new merisnap'}
-                          className="mrdn-light-sweep relative flex h-16 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-[#161e2f]/[0.10] bg-[#161e2f]/[0.07] text-[#161e2f] shadow-sm backdrop-blur-xl transition-[transform,background-color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[#161e2f]/[0.11] active:scale-[0.95] dark:border-white/[0.08] dark:bg-[#2B343B]/80 dark:text-[#F2F0EC] dark:shadow-[inset_0_1px_0_rgba(182,176,164,0.10)] dark:hover:bg-[#525E66]/55"
-                        >
-                          {latestSlide ? (
-                            <GlassMediaTile
-                              title="Your merisnap"
-                              gradient={latestSlide.gradient}
-                              accentGlow={latestSlide.accentGlow}
-                              mediaUrl={latestSlide.mediaUrl}
-                              mediaType={latestSlide.mediaType === 'video' ? 'video' : 'image'}
-                              surfaceMode="media"
-                              filterCss={
-                                latestSlide.filter
-                                  ? getCameraFilterCss(latestSlide.filter)
-                                  : undefined
-                              }
-                            >
-                              <span className="absolute inset-0 bg-black/25" />
-                              <Plus className="mrdn-keep-white relative z-10 h-5 w-5 text-white drop-shadow" />
-                            </GlassMediaTile>
-                          ) : (
-                            <Plus className="h-5 w-5 text-[#18181b] dark:text-[#F2F0EC]" />
-                          )}
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => handleStoryClick(story)}
-                          aria-label={`View ${story.name} story`}
-                          className={`group relative h-16 w-14 shrink-0 rounded-2xl border transition-transform duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.95] ${
-                            story.isLive
-                              ? 'border-[#b51a2b]/80 ring-1 ring-[#b51a2b]/40 dark:border-[#f43f5e]/80 dark:ring-[#f43f5e]/40'
-                              : !story.viewed
-                                ? 'border-black/[0.14] dark:border-white/35'
-                                : 'border-[#161e2f]/[0.08] opacity-85 dark:border-white/[0.09]'
-                          }`}
-                        >
-                          <div className="relative h-full w-full overflow-hidden rounded-[15px]">
-                            <GlassMediaTile
-                              title={story.name}
-                              initials={story.initials}
-                              gradient={story.cardGradient}
-                              className="transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105"
-                            />
-                            {/* Punchy Rose LIVE indicator */}
-                            {story.isLive && (
-                              <span className="mrdn-keep-white absolute bottom-1 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-[#b51a2b] px-1.5 py-[1px] text-[8px] font-bold uppercase tracking-wider text-white shadow-sm dark:bg-[#f43f5e]">
-                                LIVE
-                              </span>
-                            )}
-                          </div>
-
-                          {/* Offset top-right slide count badge so it never crowds initials */}
-                          <span className="absolute -right-1 -top-1 z-10 flex h-4 min-w-[16px] items-center justify-center rounded-full border border-white bg-[#161e2f] px-1 font-mono text-[9.5px] font-bold tabular-nums text-white shadow-sm dark:border-[#2B343B] dark:bg-[#B6B0A4] dark:text-[#1B1E23]">
-                            {story.slides.length}
-                          </span>
-                        </button>
-                      )}
-
-                      <span className="max-w-[56px] truncate whitespace-nowrap text-[11.5px] font-medium text-[#384358] dark:text-[#B6B0A4]">
-                        {story.name}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-
               {/* Filter Pills: Horizontal Scroll Container with Subtle Right-Edge Fade Mask */}
-              <div className="relative mt-2 shrink-0">
+              <div className="relative mt-1 shrink-0">
                 <div
                   ref={filterBarRef}
                   role="tablist"
@@ -3904,18 +3822,6 @@ export function MeridianAppShell({
                     >
                       {activeConversation.name}
                     </h2>
-                    <StatusIndicator
-                      status={
-                        isDmActive &&
-                        activeConversation.name.trim().toLowerCase() ===
-                          (profile.displayName || profile.name).trim().toLowerCase()
-                          ? presenceStatus
-                          : activeConversation.isOnline
-                            ? 'online'
-                            : 'offline'
-                      }
-                      size="xs"
-                    />
                     {isDmActive && (
                       <span className="shrink-0 rounded-full border border-[#5865F2]/30 bg-[#5865F2]/12 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#4752C4] dark:border-[#5865F2]/40 dark:bg-[#5865F2]/25 dark:text-[#C9CDFB]">
                         DM
@@ -5983,10 +5889,6 @@ export function MeridianAppShell({
                     : `${isDark ? 'border-white/[0.10]' : 'border-white/70'} focus-within:border-transparent ${accentMeta.focusRingClass}`
                 }`}
               >
-                <span className="flex shrink-0 items-center justify-center">
-                  <StatusIndicator status={presenceStatus} size="xs" label={presenceMeta.label} />
-                </span>
-
                 {isRecordingVoice ? (
                   <div className="flex min-w-0 flex-1 items-center gap-2">
                     <span className="flex h-5 shrink-0 items-center gap-[2.5px]">
