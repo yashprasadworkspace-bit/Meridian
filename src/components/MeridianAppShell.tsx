@@ -8,14 +8,18 @@ import {
   ArrowUp,
   Bell,
   BellOff,
+  CalendarClock,
   Camera,
   Check,
   CheckCheck,
   ChevronLeft,
+  Clock,
   Copy,
   Edit3,
+  EyeOff,
   Gamepad2,
   Headphones,
+  Heart,
   Image as ImageIcon,
   KeyRound,
   LayoutGrid,
@@ -37,6 +41,7 @@ import {
   Pin,
   Play,
   Plus,
+  Receipt,
   Reply,
   RotateCcw,
   Search,
@@ -55,6 +60,13 @@ import {
   X,
 } from 'lucide-react';
 import { FindFriendsModal } from '@/src/components/FindFriendsModal';
+import {
+  SocialBatteryCard,
+  SpecialFeatureModal,
+  SpecialMessageCard,
+  parseSpecialMessage,
+  type SpecialFeatureKind,
+} from '@/src/components/MeridianSpecialCards';
 import { LiveCameraModal, type LiveCameraResult } from '@/src/components/LiveCameraModal';
 import { MeridianCallOverlay } from '@/src/components/MeridianCallOverlay';
 import { MeridianLogo } from '@/src/components/MeridianLogo';
@@ -624,6 +636,7 @@ export function MeridianAppShell({
   const [pollQuestion, setPollQuestion] = useState('');
   const [pollOptions, setPollOptions] = useState<string[]>(['Yes, let us do it', 'Maybe later']);
   const [pollVotes, setPollVotes] = useState<Record<string, number>>({});
+  const [specialModalKind, setSpecialModalKind] = useState<SpecialFeatureKind | null>(null);
   const [miniPlayer, setMiniPlayer] = useState<{
     kind: 'music' | 'watch';
     title: string;
@@ -852,6 +865,10 @@ export function MeridianAppShell({
         setPollModalOpen(false);
         return;
       }
+      if (specialModalKind) {
+        setSpecialModalKind(null);
+        return;
+      }
       if (createModalState.open) {
         setCreateModalState((prev) => ({ ...prev, open: false }));
         return;
@@ -943,6 +960,7 @@ export function MeridianAppShell({
     profileMenuOpen,
     reactionPickerMsgId,
     rightMenuOpen,
+    specialModalKind,
     statusPickerOpen,
     watchOpen,
   ]);
@@ -3226,6 +3244,11 @@ export function MeridianAppShell({
                 </div>
               </div>
 
+              {/* Social Battery Widget (Updates Hub Bonus #6) */}
+              <SocialBatteryCard
+                onChange={(pct, label) => showToast(`Social battery: ${label} (${pct}%)`)}
+              />
+
               {/* Hero Featured Lounge Card */}
               <div className="mrdn-row-in relative overflow-hidden rounded-[26px] border border-[#161e2f]/[0.08] bg-white/75 p-4 shadow-sm backdrop-blur-xl dark:border-white/[0.10] dark:bg-[#1B1E23]/92 dark:shadow-[0_14px_38px_rgba(0,0,0,0.35)]">
                 <div className="relative z-10">
@@ -4613,6 +4636,28 @@ export function MeridianAppShell({
                                   const isWatchInvite = /^Started a Watch-Together room/i.test(msg.text);
                                   const isGameInvite = /^Invited you to Play Game/i.test(msg.text);
                                   const isPollMsg = /^\[POLL\]\s*/i.test(msg.text);
+                                  const specialMsg = parseSpecialMessage(msg.text);
+                                  if (specialMsg) {
+                                    return (
+                                      <SpecialMessageCard
+                                        parsed={specialMsg}
+                                        messageId={msg.id}
+                                        onHugBack={() => handleToggleReaction(msg.id, '❤️')}
+                                        footer={
+                                          <span className="mt-2 flex items-center justify-end gap-1 text-[10px] tabular-nums opacity-70">
+                                            <span>{formatExactTime(msg.timestamp)}</span>
+                                            {msg.deliveryState === 'sending' ? (
+                                              <span className="inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-current" />
+                                            ) : msg.deliveryState === 'seen' || msg.read ? (
+                                              <CheckCheck className="h-3 w-3 text-[#34D399]" />
+                                            ) : (
+                                              <Check className="h-3 w-3 opacity-85" />
+                                            )}
+                                          </span>
+                                        }
+                                      />
+                                    );
+                                  }
                                   if (isPollMsg) {
                                     const parts = msg.text.replace(/^\[POLL\]\s*/i, '').split('|').map((p) => p.trim()).filter(Boolean);
                                     const q = parts[0] || 'Quick Poll';
@@ -5148,6 +5193,21 @@ export function MeridianAppShell({
                                 ) : msg.text ? (
                                   (() => {
                                     const isPollMsg = /^\[POLL\]\s*/i.test(msg.text);
+                                    const specialMsg = parseSpecialMessage(msg.text);
+                                    if (specialMsg) {
+                                      return (
+                                        <SpecialMessageCard
+                                          parsed={specialMsg}
+                                          messageId={msg.id}
+                                          onHugBack={() => handleToggleReaction(msg.id, '❤️')}
+                                          footer={
+                                            <span className="mt-2 flex items-center justify-end gap-1 text-[10px] tabular-nums opacity-65">
+                                              <span>{formatExactTime(msg.timestamp)}</span>
+                                            </span>
+                                          }
+                                        />
+                                      );
+                                    }
                                     if (isPollMsg) {
                                       const parts = msg.text.replace(/^\[POLL\]\s*/i, '').split('|').map((p) => p.trim()).filter(Boolean);
                                       const q = parts[0] || 'Quick Poll';
@@ -5684,7 +5744,7 @@ export function MeridianAppShell({
                 {composerPlusOpen && (
                   <div
                     role="menu"
-                    className="mrdn-preview-in absolute bottom-full right-0 z-40 mb-3 w-52 rounded-2xl border border-[#161e2f]/[0.08] bg-white/95 p-1.5 shadow-[0_20px_52px_rgba(22,30,47,0.18)] backdrop-blur-xl dark:border-white/[0.10] dark:bg-[#2B343B]/95 dark:shadow-[0_20px_52px_rgba(0,0,0,0.82)]"
+                    className="mrdn-preview-in meridian-scroll-subtle absolute bottom-full right-0 z-40 mb-3 max-h-[340px] w-56 overflow-y-auto rounded-2xl border border-[#161e2f]/[0.08] bg-white/95 p-1.5 shadow-[0_20px_52px_rgba(22,30,47,0.18)] backdrop-blur-xl dark:border-white/[0.10] dark:bg-[#2B343B]/95 dark:shadow-[0_20px_52px_rgba(0,0,0,0.82)]"
                   >
                     <button
                       type="button"
@@ -5767,6 +5827,80 @@ export function MeridianAppShell({
                     >
                       <ListChecks className="h-4 w-4 text-[#541a2e] dark:text-[#B6B0A4]" />
                       <span>Quick Poll</span>
+                    </button>
+                    <div className="my-1 h-px bg-[#161e2f]/[0.08] dark:bg-white/[0.10]" />
+                    <p className="px-3 py-1 text-[9.5px] font-semibold uppercase tracking-wider text-[#384358] dark:text-[#B6B0A4]/75">
+                      Unique Extras
+                    </p>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setComposerPlusOpen(false);
+                        if (!hasActiveConversation) return;
+                        triggerHaptic(8);
+                        setSpecialModalKind('capsule');
+                      }}
+                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] text-[#161e2f] transition-colors hover:bg-[#161e2f]/[0.06] dark:text-[#F2F0EC] dark:hover:bg-[#525E66]/35"
+                    >
+                      <Clock className="h-4 w-4 text-[#541a2e] dark:text-[#B6B0A4]" />
+                      <span>Time Capsule</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setComposerPlusOpen(false);
+                        if (!hasActiveConversation) return;
+                        triggerHaptic(8);
+                        setSpecialModalKind('mood');
+                      }}
+                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] text-[#161e2f] transition-colors hover:bg-[#161e2f]/[0.06] dark:text-[#F2F0EC] dark:hover:bg-[#525E66]/35"
+                    >
+                      <Heart className="h-4 w-4 text-[#b51a2b] dark:text-[#F43F5E]" />
+                      <span>Mood Check-In</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setComposerPlusOpen(false);
+                        if (!hasActiveConversation) return;
+                        triggerHaptic(8);
+                        setSpecialModalKind('split');
+                      }}
+                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] text-[#161e2f] transition-colors hover:bg-[#161e2f]/[0.06] dark:text-[#F2F0EC] dark:hover:bg-[#525E66]/35"
+                    >
+                      <Receipt className="h-4 w-4 text-[#059669] dark:text-[#10B981]" />
+                      <span>Split Bill</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setComposerPlusOpen(false);
+                        if (!hasActiveConversation) return;
+                        triggerHaptic(8);
+                        setSpecialModalKind('event');
+                      }}
+                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] text-[#161e2f] transition-colors hover:bg-[#161e2f]/[0.06] dark:text-[#F2F0EC] dark:hover:bg-[#525E66]/35"
+                    >
+                      <CalendarClock className="h-4 w-4 text-[#541a2e] dark:text-[#B6B0A4]" />
+                      <span>Event Countdown</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setComposerPlusOpen(false);
+                        if (!hasActiveConversation) return;
+                        triggerHaptic(8);
+                        setSpecialModalKind('spoiler');
+                      }}
+                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] text-[#161e2f] transition-colors hover:bg-[#161e2f]/[0.06] dark:text-[#F2F0EC] dark:hover:bg-[#525E66]/35"
+                    >
+                      <EyeOff className="h-4 w-4 text-[#384358] dark:text-[#B6B0A4]" />
+                      <span>Spoiler / Secret</span>
                     </button>
                   </div>
                 )}
@@ -6565,6 +6699,20 @@ export function MeridianAppShell({
             showToast('Story slide deleted');
           }}
           onClose={() => setActiveStoryId(null)}
+        />
+      )}
+
+      {/* Unique Chat Extras Modal (Time Capsule, Mood Check-In, Split Bill, Event Countdown, Spoiler) */}
+      {specialModalKind && hasActiveConversation && (
+        <SpecialFeatureModal
+          kind={specialModalKind}
+          chatName={activeConversation.name}
+          onSend={(encodedText, preview) => {
+            triggerHaptic(10);
+            appendOutgoingMessage(activeConversation.id, { text: encodedText }, preview);
+            showToast(preview);
+          }}
+          onClose={() => setSpecialModalKind(null)}
         />
       )}
 
