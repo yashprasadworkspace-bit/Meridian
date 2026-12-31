@@ -42,14 +42,51 @@ jobs:
       - name: Sync Capacitor Android
         run: npx cap sync android
 
+      - name: Configure stable Android signing key
+        env:
+          ANDROID_DEBUG_KEYSTORE_BASE64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 }}
+          ANDROID_DEBUG_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_DEBUG_KEYSTORE_PASSWORD }}
+          ANDROID_DEBUG_KEY_ALIAS: ${{ secrets.ANDROID_DEBUG_KEY_ALIAS }}
+          ANDROID_DEBUG_KEY_PASSWORD: ${{ secrets.ANDROID_DEBUG_KEY_PASSWORD }}
+        run: |
+          : "${ANDROID_DEBUG_KEYSTORE_BASE64:?Add ANDROID_DEBUG_KEYSTORE_BASE64 to GitHub Actions secrets}"
+          : "${ANDROID_DEBUG_KEYSTORE_PASSWORD:?Add ANDROID_DEBUG_KEYSTORE_PASSWORD to GitHub Actions secrets}"
+          : "${ANDROID_DEBUG_KEY_ALIAS:?Add ANDROID_DEBUG_KEY_ALIAS to GitHub Actions secrets}"
+          : "${ANDROID_DEBUG_KEY_PASSWORD:?Add ANDROID_DEBUG_KEY_PASSWORD to GitHub Actions secrets}"
+
+          keystore_path="$RUNNER_TEMP/meridian-debug.keystore"
+          printf '%s' "$ANDROID_DEBUG_KEYSTORE_BASE64" | base64 --decode > "$keystore_path"
+          sha1="$(keytool -list -v -keystore "$keystore_path" -alias "$ANDROID_DEBUG_KEY_ALIAS" \
+            -storepass "$ANDROID_DEBUG_KEYSTORE_PASSWORD" -keypass "$ANDROID_DEBUG_KEY_PASSWORD" \
+            | awk -F': ' '/SHA1:/{gsub(":", "", $2); print tolower($2); exit}')"
+
+          if [ -z "$sha1" ] || ! grep -Fqi "\"certificate_hash\": \"$sha1\"" android/app/google-services.json; then
+            echo "::error::The CI signing certificate SHA-1 is not registered in android/app/google-services.json. Register this certificate in Firebase, download the updated config, and retry."
+            exit 1
+          fi
+
+          echo "ANDROID_DEBUG_KEYSTORE_PATH=$keystore_path" >> "$GITHUB_ENV"
+
       - name: Build Debug APK
         run: |
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug
+        env:
+          ANDROID_DEBUG_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_DEBUG_KEYSTORE_PASSWORD }}
+          ANDROID_DEBUG_KEY_ALIAS: ${{ secrets.ANDROID_DEBUG_KEY_ALIAS }}
+          ANDROID_DEBUG_KEY_PASSWORD: ${{ secrets.ANDROID_DEBUG_KEY_PASSWORD }}
 
-      - name: Print Debug SHA-1
-        run: keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android -keypass android | grep -i "SHA1"
+      - name: Verify generated Google Web Client ID
+        run: |
+          expected="$(jq -er '.client[0].oauth_client[] | select(.client_type == 3) | .client_id' android/app/google-services.json)"
+          generated="$(sed -nE 's/.*<string name="default_web_client_id">([^<]+)<\/string>.*/\1/p' \
+            android/app/build/generated/res/google-services/debug/values/values.xml | head -n 1)"
+          if [ -z "$generated" ] || [ "$generated" != "$expected" ]; then
+            echo "::error::The generated default_web_client_id does not match the Web OAuth client in google-services.json."
+            exit 1
+          fi
+          echo "Generated Google Web Client ID matches google-services.json."
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4

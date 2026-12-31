@@ -6,10 +6,21 @@ def coreSplashScreenVersion = rootProject.ext.coreSplashScreenVersion
 def junitVersion = rootProject.ext.junitVersion
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
+def ciDebugKeystorePath = System.getenv("ANDROID_DEBUG_KEYSTORE_PATH")
 
 android {
     namespace = "com.yashprasad.meridian"
     compileSdk = rootProject.ext.compileSdkVersion
+    if (ciDebugKeystorePath) {
+        signingConfigs {
+            ciDebug {
+                storeFile file(ciDebugKeystorePath)
+                storePassword System.getenv("ANDROID_DEBUG_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("ANDROID_DEBUG_KEY_ALIAS")
+                keyPassword System.getenv("ANDROID_DEBUG_KEY_PASSWORD")
+            }
+        }
+    }
     defaultConfig {
         applicationId "com.yashprasad.meridian"
         minSdkVersion rootProject.ext.minSdkVersion
@@ -23,6 +34,11 @@ android {
         }
     }
     buildTypes {
+        debug {
+            if (ciDebugKeystorePath) {
+                signingConfig signingConfigs.ciDebug
+            }
+        }
         release {
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
