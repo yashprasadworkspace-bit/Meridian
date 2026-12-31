@@ -1904,7 +1904,7 @@ export function MeridianAppShell({
           }`}
         >
           {/* Sticky Top Bar: Brand Mark + Bold Title + Circular Glass Icon Buttons */}
-          <div className="relative z-20 flex shrink-0 items-center justify-between px-5 pb-3 pt-5">
+          <div className="relative z-20 flex shrink-0 items-center justify-between px-5 pb-3 pt-[calc(env(safe-area-inset-top,24px)+12px)] lg:pt-5">
             {dockTab === 'chats' ? (
               <h1
                 style={{ fontFamily: 'var(--font-display)' }}
@@ -2210,12 +2210,12 @@ export function MeridianAppShell({
               </div>
 
               {/* Filter Pills: Horizontal Scroll Container with Subtle Right-Edge Fade Mask */}
-              <div className="relative shrink-0">
+              <div className="relative mt-2 shrink-0">
                 <div
                   ref={filterBarRef}
                   role="tablist"
                   aria-label="Filter conversations"
-                  className="no-scrollbar relative isolate flex items-center gap-1.5 overflow-x-auto py-1.5 pl-4 pr-8"
+                  className="no-scrollbar relative isolate flex items-center gap-2 overflow-x-auto pb-3 pl-4 pr-8 pt-2"
                 >
                   {filterIndicator.ready && (
                     <span
@@ -2900,7 +2900,7 @@ export function MeridianAppShell({
         >
           {/* Sticky Active Chat Header (z-20) */}
           <header
-            className={`relative z-20 flex shrink-0 items-center justify-between gap-2.5 border-b px-3.5 pb-3.5 pt-5 backdrop-blur-xl sm:gap-3 sm:px-6 ${
+            className={`relative z-20 flex shrink-0 items-center justify-between gap-2.5 border-b px-3.5 pb-3.5 pt-[calc(env(safe-area-inset-top,24px)+12px)] backdrop-blur-xl sm:gap-3 sm:px-6 lg:pt-5 ${
               isDark
                 ? 'border-white/[0.10] bg-[#2B343B]/90 text-[#F2F0EC]'
                 : 'border-white/70 bg-white/85 text-[#161E2F]'
@@ -4808,7 +4808,7 @@ export function MeridianAppShell({
           }`}
         >
           {/* Sticky Header (z-20) */}
-          <div className="relative z-20 flex shrink-0 items-center justify-between px-5 pb-2 pt-5">
+          <div className="relative z-20 flex shrink-0 items-center justify-between px-5 pb-2 pt-[calc(env(safe-area-inset-top,24px)+12px)] lg:pt-5">
             <button
               type="button"
               onClick={() => {

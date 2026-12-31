@@ -48,13 +48,15 @@ export function signInWithGoogle() {
   provider.setCustomParameters({ prompt: 'select_account' });
 
   if (Capacitor.isNativePlatform()) {
-    return FirebaseAuthentication.signInWithGoogle().then(({ credential }) => {
-      const idToken = credential?.idToken;
-      if (!idToken) {
-        throw new Error('Google sign-in did not return an ID token.');
+    return FirebaseAuthentication.signInWithGoogle({ useCredentialManager: false }).then(
+      ({ credential }) => {
+        const idToken = credential?.idToken;
+        if (!idToken) {
+          throw new Error('Google sign-in did not return an ID token.');
+        }
+        return signInWithCredential(auth, GoogleAuthProvider.credential(idToken));
       }
-      return signInWithCredential(auth, GoogleAuthProvider.credential(idToken));
-    });
+    );
   }
 
   return signInWithRedirect(auth, provider);
