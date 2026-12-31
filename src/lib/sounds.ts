@@ -40,7 +40,7 @@ export function playIntroOnce(): void {
     window.localStorage.setItem(INTRO_PLAYED_STORAGE_KEY, 'true');
 
     if (!isSoundEnabled()) return;
-    const audio = new Audio('/sounds/intro.mp3');
+    const audio = new Audio('./sounds/intro.mp3');
     audio.volume = 0.75;
     void audio.play().catch(() => {});
   } catch {
@@ -56,7 +56,7 @@ export function playNotificationSound(_force = false): void {
   try {
     if (!isSoundEnabled()) return;
     if (typeof window === 'undefined') return;
-    const audio = new Audio('/sounds/notification.mp3');
+    const audio = new Audio('./sounds/notification.mp3');
     audio.volume = 0.7;
     void audio.play().catch(() => {});
   } catch {
@@ -68,7 +68,7 @@ export function playCountdownTickSound(_isGo = false, _force = false): void {
   try {
     if (!isSoundEnabled()) return;
     if (typeof window === 'undefined') return;
-    const audio = new Audio('/sounds/notification.mp3');
+    const audio = new Audio('./sounds/notification.mp3');
     audio.volume = 0.5;
     void audio.play().catch(() => {});
   } catch {

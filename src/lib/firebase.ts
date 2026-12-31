@@ -1,9 +1,12 @@
+import { Capacitor } from '@capacitor/core';
+import { FirebaseAuthentication } from '@capacitor-firebase/authentication';
 import { getApp, getApps, initializeApp } from 'firebase/app';
 import {
   getAuth,
   getRedirectResult,
   GoogleAuthProvider,
-  signInWithRedirect,
+  signInWithCredential,
+  signInWithPopup,
 } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 
