@@ -42,17 +42,25 @@ jobs:
       - name: Sync Capacitor Android
         run: npx cap sync android
 
-      - name: Configure stable Android signing key
+      - name: Configure optional stable Android signing key
         env:
           ANDROID_DEBUG_KEYSTORE_BASE64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 }}
           ANDROID_DEBUG_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_DEBUG_KEYSTORE_PASSWORD }}
           ANDROID_DEBUG_KEY_ALIAS: ${{ secrets.ANDROID_DEBUG_KEY_ALIAS }}
           ANDROID_DEBUG_KEY_PASSWORD: ${{ secrets.ANDROID_DEBUG_KEY_PASSWORD }}
         run: |
-          : "${ANDROID_DEBUG_KEYSTORE_BASE64:?Add ANDROID_DEBUG_KEYSTORE_BASE64 to GitHub Actions secrets}"
-          : "${ANDROID_DEBUG_KEYSTORE_PASSWORD:?Add ANDROID_DEBUG_KEYSTORE_PASSWORD to GitHub Actions secrets}"
-          : "${ANDROID_DEBUG_KEY_ALIAS:?Add ANDROID_DEBUG_KEY_ALIAS to GitHub Actions secrets}"
-          : "${ANDROID_DEBUG_KEY_PASSWORD:?Add ANDROID_DEBUG_KEY_PASSWORD to GitHub Actions secrets}"
+          if [ -z "$ANDROID_DEBUG_KEYSTORE_BASE64" ] &&
+             [ -z "$ANDROID_DEBUG_KEYSTORE_PASSWORD" ] &&
+             [ -z "$ANDROID_DEBUG_KEY_ALIAS" ] &&
+             [ -z "$ANDROID_DEBUG_KEY_PASSWORD" ]; then
+            echo "::warning::Android signing secrets are not configured; using Gradle's default debug key. Configure the stable signing key to enable Firebase Google Sign-In in the APK."
+            exit 0
+          fi
+
+          : "${ANDROID_DEBUG_KEYSTORE_BASE64:?Configure all four Android signing secrets to use stable Android signing}"
+          : "${ANDROID_DEBUG_KEYSTORE_PASSWORD:?Configure all four Android signing secrets to use stable Android signing}"
+          : "${ANDROID_DEBUG_KEY_ALIAS:?Configure all four Android signing secrets to use stable Android signing}"
+          : "${ANDROID_DEBUG_KEY_PASSWORD:?Configure all four Android signing secrets to use stable Android signing}"
 
           keystore_path="$RUNNER_TEMP/meridian-debug.keystore"
           printf '%s' "$ANDROID_DEBUG_KEYSTORE_BASE64" | base64 --decode > "$keystore_path"
