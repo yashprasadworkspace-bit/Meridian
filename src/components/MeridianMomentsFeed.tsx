@@ -5,14 +5,19 @@ import {
   Bookmark,
   Check,
   Film,
+  Globe,
   Heart,
   Image as ImageIcon,
+  Lock,
   MessageCircle,
+  Music,
   Palette,
   Pause,
+  Pin,
   Play,
   Plus,
   Send,
+  Share2,
   Sparkles,
   Trash2,
   Upload,
@@ -23,6 +28,8 @@ import {
 import { MonogramBadge, getMonogramInitials } from '@/src/components/MonogramBadge';
 import { formatExactTime, nowISO } from '@/src/lib/date';
 import { triggerHaptic } from '@/src/lib/meridian-chat-data';
+
+export type PostAudience = 'public' | 'close' | 'private';
 
 export interface PostComment {
   id: string;
@@ -40,9 +47,14 @@ export interface DailyMomentPost {
   caption: string;
   hobbyTag: string;
   location?: string;
+  audience: PostAudience;
+  songTag?: string;
+  filterId?: string;
+  pinned?: boolean;
   likes: number;
   likedByMe: boolean;
   saved: boolean;
+  reactions?: Record<string, number>;
   comments: PostComment[];
   timestamp: string;
   gradientClass: string;
@@ -67,6 +79,18 @@ export interface AppThemePreset {
 const POSTS_STORAGE_KEY = 'meridian_daily_posts_v1';
 const HOBBIES_STORAGE_KEY = 'meridian_hobbies_v1';
 const THEME_PRESET_KEY = 'meridian_custom_theme_preset_v1';
+
+const QUICK_REACTION_EMOJIS = ['🔥', '👏', '😂', '✨'];
+
+const SONG_PRESETS = ['Lo-Fi Chill', 'Night Drive', 'Acoustic Rain', 'Synthwave'];
+
+const POST_FILTERS: { id: string; label: string; css: string }[] = [
+  { id: 'normal', label: 'Normal', css: 'none' },
+  { id: 'warm', label: 'Warm', css: 'sepia(0.22) saturate(1.2) brightness(1.03)' },
+  { id: 'moody', label: 'Moody', css: 'contrast(1.12) brightness(0.88) saturate(0.85)' },
+  { id: 'bw', label: 'B&W', css: 'grayscale(1) contrast(1.1)' },
+  { id: 'vivid', label: 'Vivid', css: 'saturate(1.4) contrast(1.06)' },
+];
 
 export const HOBBY_OPTIONS: HobbyOption[] = [
   { id: 'gaming', emoji: '🎮', label: 'Gaming' },
@@ -138,6 +162,35 @@ const CARD_GRADIENTS = [
   'from-[#1E2B2A] via-[#1B1E23] to-[#2F4A46]',
 ];
 
+function getFilterCss(filterId?: string): string {
+  return POST_FILTERS.find((f) => f.id === filterId)?.css ?? 'none';
+}
+
+function getAudienceMeta(audience: PostAudience) {
+  if (audience === 'public') {
+    return {
+      label: 'Public',
+      short: 'Everyone',
+      icon: Globe,
+      badgeClass: 'bg-[#059669]/15 text-[#059669] dark:bg-[#10B981]/18 dark:text-[#10B981]',
+    };
+  }
+  if (audience === 'close') {
+    return {
+      label: 'Close Friends',
+      short: 'Circle',
+      icon: Sparkles,
+      badgeClass: 'bg-amber-500/15 text-amber-600 dark:bg-amber-400/15 dark:text-amber-300',
+    };
+  }
+  return {
+    label: 'Private',
+    short: 'Only Me',
+    icon: Lock,
+    badgeClass: 'bg-[#161E2F]/[0.08] text-[#384358] dark:bg-[#525E66]/45 dark:text-[#B6B0A4]',
+  };
+}
+
 function readStoredPosts(): DailyMomentPost[] {
   try {
     if (typeof window === 'undefined' || !window.localStorage) return [];
@@ -149,7 +202,8 @@ function readStoredPosts(): DailyMomentPost[] {
       .filter((p): p is DailyMomentPost => Boolean(p) && typeof p.id === 'string' && typeof p.caption === 'string')
       .map((p) => ({
         ...p,
-        // Strip dead ephemeral blob: URLs across full reloads while keeping data URLs/https URLs
+        audience: p.audience === 'private' || p.audience === 'close' ? p.audience : 'public',
+        reactions: p.reactions && typeof p.reactions === 'object' ? p.reactions : {},
         mediaUrl: p.mediaUrl?.startsWith('blob:') ? undefined : p.mediaUrl,
         comments: Array.isArray(p.comments) ? p.comments : [],
       }));
@@ -161,7 +215,6 @@ function readStoredPosts(): DailyMomentPost[] {
 function persistPosts(posts: DailyMomentPost[]): void {
   try {
     if (typeof window === 'undefined' || !window.localStorage) return;
-    // Skip storing gigantic inline base64 videos in localStorage so quota never crashes
     const safe = posts.map((p) => ({
       ...p,
       mediaUrl:
@@ -212,7 +265,7 @@ export function MeridianMomentsHub({
   onNotify: (msg: string) => void;
 }) {
   const [posts, setPosts] = useState<DailyMomentPost[]>(() => readStoredPosts());
-  const [filter, setFilter] = useState<'all' | 'clips' | 'saved'>('all');
+  const [filter, setFilter] = useState<'all' | 'public' | 'private' | 'clips' | 'saved'>('all');
   const [composerOpen, setComposerOpen] = useState(false);
   const [hobbiesOpen, setHobbiesOpen] = useState(false);
   const [themesOpen, setThemesOpen] = useState(false);
@@ -222,22 +275,22 @@ export function MeridianMomentsHub({
   const [heartBurstId, setHeartBurstId] = useState<string | null>(null);
   const lastTapRef = useRef<{ id: string; at: number }>({ id: '', at: 0 });
 
-  // Hobbies & Custom Accent Theme state
   const [selectedHobbies, setSelectedHobbies] = useState<string[]>(() => readStoredHobbies());
   const [themePresetId, setThemePresetId] = useState<string>(() => readStoredThemePreset());
-  const activePreset =
-    THEME_PRESETS.find((t) => t.id === themePresetId) ?? THEME_PRESETS[0];
+  const activePreset = THEME_PRESETS.find((t) => t.id === themePresetId) ?? THEME_PRESETS[0];
 
   // Composer form state
   const [caption, setCaption] = useState('');
   const [hobbyTag, setHobbyTag] = useState('Daily Life');
   const [location, setLocation] = useState('');
+  const [audience, setAudience] = useState<PostAudience>('public');
+  const [songTag, setSongTag] = useState('');
+  const [filterId, setFilterId] = useState('normal');
   const [mediaType, setMediaType] = useState<'image' | 'video' | 'card'>('card');
   const [mediaUrl, setMediaUrl] = useState<string | undefined>(undefined);
   const [gradIdx, setGradIdx] = useState(0);
   const mediaInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Clip player controls
   const [clipMuted, setClipMuted] = useState(false);
   const [clipPaused, setClipPaused] = useState(false);
   const clipVideoRef = useRef<HTMLVideoElement | null>(null);
@@ -267,14 +320,11 @@ export function MeridianMomentsHub({
     setSelectedHobbies((prev) => {
       const exists = prev.includes(hobbyId);
       let next: string[];
-      if (exists) {
-        next = prev.filter((id) => id !== hobbyId);
-      } else if (prev.length >= 6) {
+      if (exists) next = prev.filter((id) => id !== hobbyId);
+      else if (prev.length >= 6) {
         onNotify('Pick up to 6 hobbies');
         return prev;
-      } else {
-        next = [...prev, hobbyId];
-      }
+      } else next = [...prev, hobbyId];
       try {
         window.localStorage.setItem(HOBBIES_STORAGE_KEY, JSON.stringify(next));
       } catch {
@@ -303,9 +353,7 @@ export function MeridianMomentsHub({
       reader.onload = () => {
         if (typeof reader.result === 'string') setMediaUrl(reader.result);
       };
-      reader.onerror = () => {
-        setMediaUrl(URL.createObjectURL(file));
-      };
+      reader.onerror = () => setMediaUrl(URL.createObjectURL(file));
       reader.readAsDataURL(file);
     }
   };
@@ -326,9 +374,14 @@ export function MeridianMomentsHub({
       caption: trimmed || (mediaType === 'video' ? 'Shared a new clip' : 'Daily moment'),
       hobbyTag,
       location: location.trim() || undefined,
+      audience,
+      songTag: songTag.trim() || undefined,
+      filterId,
+      pinned: false,
       likes: 0,
       likedByMe: false,
       saved: false,
+      reactions: {},
       comments: [],
       timestamp: nowISO(),
       gradientClass: CARD_GRADIENTS[gradIdx % CARD_GRADIENTS.length],
@@ -337,10 +390,69 @@ export function MeridianMomentsHub({
     setPosts((prev) => [newPost, ...prev]);
     setCaption('');
     setLocation('');
+    setSongTag('');
+    setFilterId('normal');
     setMediaUrl(undefined);
     setMediaType('card');
     setComposerOpen(false);
-    onNotify(newPost.mediaType === 'video' ? 'Video clip posted!' : 'Moment posted!');
+    const audLabel = getAudienceMeta(audience).label;
+    onNotify(`Posted (${audLabel})`);
+  };
+
+  const handleCycleAudience = (postId: string) => {
+    triggerHaptic(8);
+    const order: PostAudience[] = ['public', 'close', 'private'];
+    setPosts((prev) =>
+      prev.map((p) => {
+        if (p.id !== postId) return p;
+        const nextAudience = order[(order.indexOf(p.audience) + 1) % order.length];
+        onNotify(`Visibility: ${getAudienceMeta(nextAudience).label}`);
+        return { ...p, audience: nextAudience };
+      })
+    );
+  };
+
+  const handleTogglePin = (postId: string) => {
+    triggerHaptic(8);
+    setPosts((prev) =>
+      prev.map((p) => {
+        if (p.id !== postId) return p;
+        const nextPinned = !p.pinned;
+        onNotify(nextPinned ? 'Pinned to top' : 'Unpinned post');
+        return { ...p, pinned: nextPinned };
+      })
+    );
+  };
+
+  const handleReactEmoji = (postId: string, emoji: string) => {
+    triggerHaptic(8);
+    setPosts((prev) =>
+      prev.map((p) => {
+        if (p.id !== postId) return p;
+        const nextMap = { ...(p.reactions ?? {}) };
+        nextMap[emoji] = (nextMap[emoji] ?? 0) + 1;
+        return { ...p, reactions: nextMap };
+      })
+    );
+  };
+
+  const handleSharePost = async (post: DailyMomentPost) => {
+    triggerHaptic(8);
+    const shareText = `${post.authorName} on Meridian [${getAudienceMeta(post.audience).label}]: "${post.caption}"${post.hobbyTag ? ` #${post.hobbyTag.replace(/\s+/g, '')}` : ''}`;
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({ title: `${post.authorName} on Meridian`, text: shareText });
+        return;
+      } catch {
+        // Fallback to copy
+      }
+    }
+    try {
+      await navigator.clipboard?.writeText?.(shareText);
+    } catch {
+      // Ignore clipboard limits
+    }
+    onNotify('Post copied to share!');
   };
 
   const handleToggleLike = (postId: string) => {
@@ -361,9 +473,7 @@ export function MeridianMomentsHub({
       setHeartBurstId(postId);
       setPosts((prev) =>
         prev.map((p) =>
-          p.id === postId && !p.likedByMe
-            ? { ...p, likedByMe: true, likes: p.likes + 1 }
-            : p
+          p.id === postId && !p.likedByMe ? { ...p, likedByMe: true, likes: p.likes + 1 } : p
         )
       );
       triggerHaptic(10);
@@ -375,9 +485,7 @@ export function MeridianMomentsHub({
 
   const handleToggleSave = (postId: string) => {
     triggerHaptic(8);
-    setPosts((prev) =>
-      prev.map((p) => (p.id === postId ? { ...p, saved: !p.saved } : p))
-    );
+    setPosts((prev) => prev.map((p) => (p.id === postId ? { ...p, saved: !p.saved } : p)));
   };
 
   const handleDeletePost = (postId: string) => {
@@ -398,12 +506,7 @@ export function MeridianMomentsHub({
               ...p,
               comments: [
                 ...p.comments,
-                {
-                  id: `c-${Date.now()}`,
-                  author: myDisplayName || 'You',
-                  text,
-                  timestamp: nowISO(),
-                },
+                { id: `c-${Date.now()}`, author: myDisplayName || 'You', text, timestamp: nowISO() },
               ],
             }
           : p
@@ -413,13 +516,31 @@ export function MeridianMomentsHub({
     onNotify('Comment posted');
   };
 
-  const visiblePosts = useMemo(() => {
-    if (filter === 'clips') return posts.filter((p) => p.mediaType === 'video');
-    if (filter === 'saved') return posts.filter((p) => p.saved);
-    return posts;
-  }, [posts, filter]);
+  const stats = useMemo(
+    () => ({
+      total: posts.length,
+      publicCount: posts.filter((p) => p.audience === 'public').length,
+      privateCount: posts.filter((p) => p.audience !== 'public').length,
+      likes: posts.reduce((acc, p) => acc + p.likes, 0),
+      saved: posts.filter((p) => p.saved).length,
+      clips: posts.filter((p) => p.mediaType === 'video').length,
+    }),
+    [posts]
+  );
 
-  const clipPosts = useMemo(() => posts.filter((p) => p.mediaType === 'video'), [posts]);
+  const visiblePosts = useMemo(() => {
+    const filtered =
+      filter === 'public'
+        ? posts.filter((p) => p.audience === 'public')
+        : filter === 'private'
+          ? posts.filter((p) => p.audience === 'private' || p.audience === 'close')
+          : filter === 'clips'
+            ? posts.filter((p) => p.mediaType === 'video')
+            : filter === 'saved'
+              ? posts.filter((p) => p.saved)
+              : posts;
+    return [...filtered].sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)));
+  }, [posts, filter]);
 
   return (
     <div className="space-y-4">
@@ -465,16 +586,14 @@ export function MeridianMomentsHub({
         </div>
       </div>
 
-      {/* 2. Accent Theme Picker Trigger (Defaults to Original Meridian) */}
+      {/* 2. Accent Theme Picker Trigger */}
       <button
         type="button"
         onClick={() => setThemesOpen(true)}
         className="flex w-full items-center justify-between gap-3 rounded-[22px] border border-[#161e2f]/[0.08] bg-white/70 px-3.5 py-3 text-left transition-colors hover:bg-white/85 dark:border-white/[0.08] dark:bg-[#1B1E23]/90 dark:hover:bg-[#1B1E23]"
       >
         <div className="flex min-w-0 items-center gap-2.5">
-          <span
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/15 bg-[#2B343B]"
-          >
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/15 bg-[#2B343B]">
             <Palette className="h-4 w-4" style={{ color: activePreset.accentHex }} />
           </span>
           <div className="min-w-0">
@@ -492,7 +611,27 @@ export function MeridianMomentsHub({
         />
       </button>
 
-      {/* 3. Daily Life Posts & Short Video Clips Feed */}
+      {/* 3. Creator Stats Mini-Bar */}
+      <div className="grid grid-cols-4 gap-1.5 rounded-[20px] border border-[#161e2f]/[0.08] bg-white/65 px-2 py-2.5 text-center dark:border-white/[0.08] dark:bg-[#1B1E23]/90">
+        <div>
+          <p className="font-mono text-[14px] font-bold tabular-nums text-[#161E2F] dark:text-[#F2F0EC]">{stats.total}</p>
+          <p className="text-[9.5px] uppercase tracking-wider text-[#384358] dark:text-[#B6B0A4]">Posts</p>
+        </div>
+        <div>
+          <p className="font-mono text-[14px] font-bold tabular-nums text-[#059669] dark:text-[#10B981]">{stats.publicCount}</p>
+          <p className="text-[9.5px] uppercase tracking-wider text-[#384358] dark:text-[#B6B0A4]">Public</p>
+        </div>
+        <div>
+          <p className="font-mono text-[14px] font-bold tabular-nums text-[#161E2F] dark:text-[#F2F0EC]">{stats.likes}</p>
+          <p className="text-[9.5px] uppercase tracking-wider text-[#384358] dark:text-[#B6B0A4]">Likes</p>
+        </div>
+        <div>
+          <p className="font-mono text-[14px] font-bold tabular-nums text-[#161E2F] dark:text-[#F2F0EC]">{stats.saved}</p>
+          <p className="text-[9.5px] uppercase tracking-wider text-[#384358] dark:text-[#B6B0A4]">Saved</p>
+        </div>
+      </div>
+
+      {/* 4. Daily Life Posts & Short Video Clips Feed */}
       <div className="space-y-2.5">
         <div className="flex items-center justify-between gap-2">
           <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#384358] dark:text-[#B6B0A4]">
@@ -509,19 +648,21 @@ export function MeridianMomentsHub({
         </div>
 
         {/* Feed Filter Pills */}
-        <div className="flex items-center gap-1.5">
+        <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
           {(
             [
-              { id: 'all', label: `All (${posts.length})` },
-              { id: 'clips', label: `Clips (${clipPosts.length})` },
-              { id: 'saved', label: `Saved (${posts.filter((p) => p.saved).length})` },
+              { id: 'all', label: `All (${stats.total})` },
+              { id: 'public', label: `Public (${stats.publicCount})` },
+              { id: 'private', label: `Private (${stats.privateCount})` },
+              { id: 'clips', label: `Clips (${stats.clips})` },
+              { id: 'saved', label: `Saved (${stats.saved})` },
             ] as const
           ).map((f) => (
             <button
               key={f.id}
               type="button"
               onClick={() => setFilter(f.id)}
-              className={`rounded-full px-3 py-1 text-[11px] font-semibold transition-colors ${
+              className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-semibold transition-colors ${
                 filter === f.id
                   ? 'bg-[#161e2f] text-white dark:bg-[#B6B0A4] dark:text-[#1B1E23]'
                   : 'bg-[#161e2f]/[0.06] text-[#384358] dark:bg-[#1B1E23] dark:text-[#B6B0A4]'
@@ -547,202 +688,294 @@ export function MeridianMomentsHub({
               )}
             </span>
             <p className="text-[13px] font-semibold text-[#161e2f] dark:text-[#F2F0EC]">
-              {filter === 'saved'
-                ? 'No saved posts yet'
-                : filter === 'clips'
-                  ? 'Post your first video clip'
-                  : 'Share your daily life & hobbies'}
+              {filter === 'public'
+                ? 'No public posts yet'
+                : filter === 'private'
+                  ? 'No private posts yet'
+                  : filter === 'saved'
+                    ? 'No saved posts yet'
+                    : filter === 'clips'
+                      ? 'Post your first video clip'
+                      : 'Share your daily life & hobbies'}
             </p>
             <p className="text-[11px] text-[#384358] dark:text-[#B6B0A4]">
-              Upload a photo, video clip, or styled note card
+              Choose Public, Close Friends, or Private while posting
             </p>
           </button>
         ) : (
           <div className="space-y-3">
-            {visiblePosts.map((post) => (
-              <article
-                key={post.id}
-                className="overflow-hidden rounded-[22px] border border-[#161e2f]/[0.08] bg-white/80 dark:border-white/[0.10] dark:bg-[#1B1E23]/95"
-              >
-                {/* Header */}
-                <div className="flex items-center justify-between gap-2.5 px-3.5 py-2.5">
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <MonogramBadge
-                      name={post.authorName}
-                      initials={getMonogramInitials(post.authorName)}
-                      tone="slate"
-                      sizeClassName="h-8 w-8"
-                      textClassName="text-[10.5px]"
-                    />
-                    <div className="min-w-0">
-                      <p className="truncate text-[12.5px] font-semibold text-[#161e2f] dark:text-[#F2F0EC]">
-                        {post.authorName}
-                      </p>
-                      <p className="truncate text-[10.5px] text-[#384358] dark:text-[#B6B0A4]">
-                        {post.hobbyTag}
-                        {post.location ? ` · ${post.location}` : ''}
-                        {' · '}
-                        {formatExactTime(post.timestamp)}
-                      </p>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => handleDeletePost(post.id)}
-                    aria-label="Delete post"
-                    className="flex h-7 w-7 items-center justify-center rounded-full text-[#384358] hover:text-[#b51a2b] dark:text-[#B6B0A4] dark:hover:text-[#F43F5E]"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-
-                {/* Media Stage (supports Photo, Video Clip, or Styled Card) */}
-                <div
-                  onClick={() => handleDoubleTapLike(post.id)}
-                  className={`relative flex min-h-[170px] w-full cursor-pointer items-center justify-center overflow-hidden bg-gradient-to-br ${post.gradientClass}`}
+            {visiblePosts.map((post) => {
+              const aud = getAudienceMeta(post.audience);
+              const AudIcon = aud.icon;
+              const filterCss = getFilterCss(post.filterId);
+              const reactionEntries = Object.entries(post.reactions ?? {}).filter(([, c]) => c > 0);
+              return (
+                <article
+                  key={post.id}
+                  className={`overflow-hidden rounded-[22px] border bg-white/80 dark:bg-[#1B1E23]/95 ${
+                    post.pinned
+                      ? 'border-[#B6B0A4]/60 dark:border-[#B6B0A4]/50'
+                      : 'border-[#161e2f]/[0.08] dark:border-white/[0.10]'
+                  }`}
                 >
-                  {post.mediaType === 'video' && post.mediaUrl ? (
-                    <div className="relative w-full">
-                      <video
-                        src={post.mediaUrl}
-                        muted
-                        playsInline
-                        loop
-                        className="max-h-[280px] w-full object-cover"
+                  {/* Header */}
+                  <div className="flex items-center justify-between gap-2 px-3.5 py-2.5">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <MonogramBadge
+                        name={post.authorName}
+                        initials={getMonogramInitials(post.authorName)}
+                        tone="slate"
+                        sizeClassName="h-8 w-8"
+                        textClassName="text-[10.5px]"
                       />
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <p className="truncate text-[12.5px] font-semibold text-[#161e2f] dark:text-[#F2F0EC]">
+                            {post.authorName}
+                          </p>
+                          {post.pinned && (
+                            <span className="inline-flex items-center gap-0.5 rounded-full bg-[#B6B0A4]/20 px-1.5 py-0.5 text-[9px] font-semibold uppercase text-[#541a2e] dark:text-[#B6B0A4]">
+                              <Pin className="h-2.5 w-2.5" />
+                              Pinned
+                            </span>
+                          )}
+                        </div>
+                        <p className="truncate text-[10.5px] text-[#384358] dark:text-[#B6B0A4]">
+                          {post.hobbyTag}
+                          {post.location ? ` · ${post.location}` : ''}
+                          {' · '}
+                          {formatExactTime(post.timestamp)}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1">
                       <button
                         type="button"
-                        onClick={(ev) => {
-                          ev.stopPropagation();
-                          setClipPaused(false);
-                          setActiveClip(post);
-                        }}
-                        className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-full bg-[#1B1E23]/85 px-2.5 py-1 text-[11px] font-semibold text-[#F2F0EC]"
+                        onClick={() => handleCycleAudience(post.id)}
+                        title="Tap to change visibility (Public / Close Friends / Private)"
+                        className={`inline-flex h-6 items-center gap-1 rounded-full px-2 text-[9.5px] font-semibold transition-transform active:scale-[0.94] ${aud.badgeClass}`}
                       >
-                        <Play className="h-3 w-3 fill-current" />
-                        <span>Watch Clip</span>
-                      </button>
-                    </div>
-                  ) : post.mediaType === 'image' && post.mediaUrl ? (
-                    <img
-                      src={post.mediaUrl}
-                      alt={post.caption}
-                      className="max-h-[290px] w-full object-cover"
-                    />
-                  ) : (
-                    <div className="flex flex-col items-center gap-2 px-6 py-8 text-center">
-                      <span className="rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#F2F0EC]">
-                        {post.hobbyTag}
-                      </span>
-                      <p className="text-[15px] font-semibold leading-snug text-[#F2F0EC]">
-                        {post.caption}
-                      </p>
-                    </div>
-                  )}
-
-                  {heartBurstId === post.id && (
-                    <span className="mrdn-burst-pop pointer-events-none absolute text-5xl">
-                      ❤️
-                    </span>
-                  )}
-                </div>
-
-                {/* Actions & Caption */}
-                <div className="space-y-2 px-3.5 py-2.5">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <button
-                        type="button"
-                        onClick={() => handleToggleLike(post.id)}
-                        className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#161e2f] dark:text-[#F2F0EC]"
-                      >
-                        <Heart
-                          className={`h-4 w-4 ${
-                            post.likedByMe
-                              ? 'fill-rose-500 text-rose-500'
-                              : 'text-[#384358] dark:text-[#B6B0A4]'
-                          }`}
-                        />
-                        <span className="tabular-nums">{post.likes}</span>
+                        <AudIcon className="h-2.5 w-2.5" />
+                        <span>{aud.label}</span>
                       </button>
                       <button
                         type="button"
-                        onClick={() =>
-                          setCommentPostId((cur) => (cur === post.id ? null : post.id))
-                        }
-                        className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#161e2f] dark:text-[#F2F0EC]"
-                      >
-                        <MessageCircle className="h-4 w-4 text-[#384358] dark:text-[#B6B0A4]" />
-                        <span className="tabular-nums">{post.comments.length}</span>
-                      </button>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => handleToggleSave(post.id)}
-                      aria-label={post.saved ? 'Unsave post' : 'Save post'}
-                      className="text-[#384358] dark:text-[#B6B0A4]"
-                    >
-                      <Bookmark
-                        className={`h-4 w-4 ${
-                          post.saved ? 'fill-[#B6B0A4] text-[#B6B0A4]' : ''
+                        onClick={() => handleTogglePin(post.id)}
+                        aria-label={post.pinned ? 'Unpin post' : 'Pin post'}
+                        title={post.pinned ? 'Unpin' : 'Pin to top'}
+                        className={`flex h-7 w-7 items-center justify-center rounded-full ${
+                          post.pinned
+                            ? 'text-[#B6B0A4]'
+                            : 'text-[#384358] dark:text-[#B6B0A4]/70'
                         }`}
-                      />
-                    </button>
+                      >
+                        <Pin className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeletePost(post.id)}
+                        aria-label="Delete post"
+                        className="flex h-7 w-7 items-center justify-center rounded-full text-[#384358] hover:text-[#b51a2b] dark:text-[#B6B0A4]/70 dark:hover:text-[#F43F5E]"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
                   </div>
 
-                  {post.mediaType !== 'card' && post.caption && (
-                    <p className="text-[12.5px] leading-snug text-[#161e2f] dark:text-[#F2F0EC]">
-                      <span className="font-semibold">{post.authorName} </span>
-                      {post.caption}
-                    </p>
-                  )}
-
-                  {/* Inline Comments */}
-                  {commentPostId === post.id && (
-                    <div className="space-y-2 border-t border-[#161e2f]/[0.08] pt-2 dark:border-white/[0.08]">
-                      {post.comments.length === 0 ? (
-                        <p className="text-[11px] text-[#384358] dark:text-[#B6B0A4]">
-                          No comments yet. Say something nice!
-                        </p>
-                      ) : (
-                        post.comments.map((c) => (
-                          <div key={c.id} className="text-[11.5px]">
-                            <span className="font-semibold text-[#161e2f] dark:text-[#F2F0EC]">
-                              {c.author}:{' '}
-                            </span>
-                            <span className="text-[#384358] dark:text-[#B6B0A4]">{c.text}</span>
-                          </div>
-                        ))
-                      )}
-                      <form
-                        onSubmit={(e) => handleAddComment(post.id, e)}
-                        className="flex items-center gap-1.5"
-                      >
-                        <input
-                          type="text"
-                          value={commentDraft}
-                          onChange={(e) => setCommentDraft(e.target.value)}
-                          placeholder="Add a comment..."
-                          className="h-8 min-w-0 flex-1 rounded-full border border-[#161e2f]/10 bg-[#161e2f]/[0.04] px-3 text-[12px] outline-none dark:border-white/[0.10] dark:bg-[#2B343B] dark:text-[#F2F0EC]"
+                  {/* Media Stage with Live Filter */}
+                  <div
+                    onClick={() => handleDoubleTapLike(post.id)}
+                    className={`relative flex min-h-[170px] w-full cursor-pointer items-center justify-center overflow-hidden bg-gradient-to-br ${post.gradientClass}`}
+                    style={post.mediaType === 'card' && filterCss !== 'none' ? { filter: filterCss } : undefined}
+                  >
+                    {post.mediaType === 'video' && post.mediaUrl ? (
+                      <div className="relative w-full">
+                        <video
+                          src={post.mediaUrl}
+                          muted
+                          playsInline
+                          loop
+                          style={{ filter: filterCss }}
+                          className="max-h-[280px] w-full object-cover"
                         />
                         <button
-                          type="submit"
-                          aria-label="Send comment"
-                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#161e2f] text-white dark:bg-[#B6B0A4] dark:text-[#1B1E23]"
+                          type="button"
+                          onClick={(ev) => {
+                            ev.stopPropagation();
+                            setClipPaused(false);
+                            setActiveClip(post);
+                          }}
+                          className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-full bg-[#1B1E23]/85 px-2.5 py-1 text-[11px] font-semibold text-[#F2F0EC]"
                         >
-                          <Send className="h-3.5 w-3.5" />
+                          <Play className="h-3 w-3 fill-current" />
+                          <span>Watch Clip</span>
                         </button>
-                      </form>
+                      </div>
+                    ) : post.mediaType === 'image' && post.mediaUrl ? (
+                      <img
+                        src={post.mediaUrl}
+                        alt={post.caption}
+                        style={{ filter: filterCss }}
+                        className="max-h-[290px] w-full object-cover"
+                      />
+                    ) : (
+                      <div className="flex flex-col items-center gap-2 px-6 py-8 text-center">
+                        <span className="rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#F2F0EC]">
+                          {post.hobbyTag}
+                        </span>
+                        <p className="text-[15px] font-semibold leading-snug text-[#F2F0EC]">
+                          {post.caption}
+                        </p>
+                      </div>
+                    )}
+
+                    {/* Song / Music Tag Overlay */}
+                    {post.songTag && (
+                      <div className="absolute bottom-2.5 left-2.5 inline-flex items-center gap-1.5 rounded-full bg-[#1B1E23]/82 px-2.5 py-1 text-[10.5px] font-medium text-[#F2F0EC] backdrop-blur-md">
+                        <Music className="h-3 w-3 text-[#10B981]" />
+                        <span className="max-w-[140px] truncate">{post.songTag}</span>
+                      </div>
+                    )}
+
+                    {heartBurstId === post.id && (
+                      <span className="mrdn-burst-pop pointer-events-none absolute text-5xl">
+                        ❤️
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Actions, Emoji Reactions, Caption & Comments */}
+                  <div className="space-y-2 px-3.5 py-2.5">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <button
+                          type="button"
+                          onClick={() => handleToggleLike(post.id)}
+                          className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#161e2f] dark:text-[#F2F0EC]"
+                        >
+                          <Heart
+                            className={`h-4 w-4 ${
+                              post.likedByMe
+                                ? 'fill-rose-500 text-rose-500'
+                                : 'text-[#384358] dark:text-[#B6B0A4]'
+                            }`}
+                          />
+                          <span className="tabular-nums">{post.likes}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setCommentPostId((cur) => (cur === post.id ? null : post.id))
+                          }
+                          className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#161e2f] dark:text-[#F2F0EC]"
+                        >
+                          <MessageCircle className="h-4 w-4 text-[#384358] dark:text-[#B6B0A4]" />
+                          <span className="tabular-nums">{post.comments.length}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleSharePost(post)}
+                          aria-label="Share post"
+                          className="text-[#384358] dark:text-[#B6B0A4]"
+                        >
+                          <Share2 className="h-4 w-4" />
+                        </button>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleSave(post.id)}
+                        aria-label={post.saved ? 'Unsave post' : 'Save post'}
+                        className="text-[#384358] dark:text-[#B6B0A4]"
+                      >
+                        <Bookmark
+                          className={`h-4 w-4 ${
+                            post.saved ? 'fill-[#B6B0A4] text-[#B6B0A4]' : ''
+                          }`}
+                        />
+                      </button>
                     </div>
-                  )}
-                </div>
-              </article>
-            ))}
+
+                    {/* Quick Emoji Reactions Strip */}
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {QUICK_REACTION_EMOJIS.map((emoji) => {
+                        const count = post.reactions?.[emoji] ?? 0;
+                        return (
+                          <button
+                            key={emoji}
+                            type="button"
+                            onClick={() => handleReactEmoji(post.id, emoji)}
+                            className={`inline-flex h-6 items-center gap-1 rounded-full border px-2 text-[11px] font-semibold tabular-nums transition-transform active:scale-[0.92] ${
+                              count > 0
+                                ? 'border-[#B6B0A4]/50 bg-[#525E66]/35 text-[#161E2F] dark:text-[#F2F0EC]'
+                                : 'border-[#161E2F]/[0.08] bg-[#161E2F]/[0.04] text-[#384358] dark:border-white/[0.08] dark:bg-[#2B343B] dark:text-[#B6B0A4]'
+                            }`}
+                          >
+                            <span>{emoji}</span>
+                            {count > 0 && <span>{count}</span>}
+                          </button>
+                        );
+                      })}
+                      {reactionEntries.length === 0 && (
+                        <span className="text-[10px] text-[#384358] dark:text-[#B6B0A4]/60">
+                          Tap to react
+                        </span>
+                      )}
+                    </div>
+
+                    {post.mediaType !== 'card' && post.caption && (
+                      <p className="text-[12.5px] leading-snug text-[#161e2f] dark:text-[#F2F0EC]">
+                        <span className="font-semibold">{post.authorName} </span>
+                        {post.caption}
+                      </p>
+                    )}
+
+                    {/* Inline Comments */}
+                    {commentPostId === post.id && (
+                      <div className="space-y-2 border-t border-[#161e2f]/[0.08] pt-2 dark:border-white/[0.08]">
+                        {post.comments.length === 0 ? (
+                          <p className="text-[11px] text-[#384358] dark:text-[#B6B0A4]">
+                            No comments yet. Say something nice!
+                          </p>
+                        ) : (
+                          post.comments.map((c) => (
+                            <div key={c.id} className="text-[11.5px]">
+                              <span className="font-semibold text-[#161e2f] dark:text-[#F2F0EC]">
+                                {c.author}:{' '}
+                              </span>
+                              <span className="text-[#384358] dark:text-[#B6B0A4]">{c.text}</span>
+                            </div>
+                          ))
+                        )}
+                        <form
+                          onSubmit={(e) => handleAddComment(post.id, e)}
+                          className="flex items-center gap-1.5"
+                        >
+                          <input
+                            type="text"
+                            value={commentDraft}
+                            onChange={(e) => setCommentDraft(e.target.value)}
+                            placeholder="Add a comment..."
+                            className="h-8 min-w-0 flex-1 rounded-full border border-[#161e2f]/10 bg-[#161e2f]/[0.04] px-3 text-[12px] outline-none dark:border-white/[0.10] dark:bg-[#2B343B] dark:text-[#F2F0EC]"
+                          />
+                          <button
+                            type="submit"
+                            aria-label="Send comment"
+                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#161e2f] text-white dark:bg-[#B6B0A4] dark:text-[#1B1E23]"
+                          >
+                            <Send className="h-3.5 w-3.5" />
+                          </button>
+                        </form>
+                      </div>
+                    )}
+                  </div>
+                </article>
+              );
+            })}
           </div>
         )}
       </div>
 
-      {/* Create Post / Video Clip Modal */}
+      {/* Create Post / Video Clip Modal (with Public/Close/Private + Song + Filters!) */}
       {composerOpen && (
         <div
           role="dialog"
@@ -754,7 +987,7 @@ export function MeridianMomentsHub({
           <form
             onSubmit={handlePublishPost}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-[400px] rounded-t-[28px] border border-white/70 bg-white p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-[#161E2F] shadow-2xl dark:border-white/[0.12] dark:bg-[#2B343B] dark:text-[#F2F0EC] sm:rounded-[28px] sm:pb-5"
+            className="meridian-scroll-subtle max-h-[90dvh] w-full max-w-[400px] overflow-y-auto rounded-t-[28px] border border-white/70 bg-white p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-[#161E2F] shadow-2xl dark:border-white/[0.12] dark:bg-[#2B343B] dark:text-[#F2F0EC] sm:rounded-[28px] sm:pb-5"
           >
             <div className="mb-3 flex items-center justify-between">
               <div>
@@ -762,7 +995,7 @@ export function MeridianMomentsHub({
                   New Post or Video Clip
                 </h3>
                 <p className="text-[11.5px] text-[#384358] dark:text-[#B6B0A4]">
-                  Share a photo, clip (up to 100 MB), or daily note
+                  Choose who can see your post
                 </p>
               </div>
               <button
@@ -773,6 +1006,36 @@ export function MeridianMomentsHub({
               >
                 <X className="h-4 w-4" />
               </button>
+            </div>
+
+            {/* Instagram-style Audience Selector */}
+            <div className="mb-3">
+              <p className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-[#384358] dark:text-[#B6B0A4]">
+                Who can see this post?
+              </p>
+              <div className="grid grid-cols-3 gap-1.5">
+                {(['public', 'close', 'private'] as const).map((audId) => {
+                  const meta = getAudienceMeta(audId);
+                  const Icon = meta.icon;
+                  const active = audience === audId;
+                  return (
+                    <button
+                      key={audId}
+                      type="button"
+                      onClick={() => setAudience(audId)}
+                      className={`flex flex-col items-center gap-0.5 rounded-xl border px-2 py-2 text-[11px] font-semibold transition-colors ${
+                        active
+                          ? 'border-[#B6B0A4] bg-[#161E2F] text-white dark:bg-[#B6B0A4] dark:text-[#1B1E23]'
+                          : 'border-[#161E2F]/10 bg-[#161E2F]/[0.04] text-[#384358] dark:border-white/[0.08] dark:bg-[#1B1E23] dark:text-[#B6B0A4]'
+                      }`}
+                    >
+                      <Icon className="h-3.5 w-3.5" />
+                      <span>{meta.label}</span>
+                      <span className="text-[9px] font-normal opacity-75">{meta.short}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
             <input
@@ -794,9 +1057,21 @@ export function MeridianMomentsHub({
             {mediaUrl && (
               <div className="relative mb-2.5 overflow-hidden rounded-xl border border-white/10">
                 {mediaType === 'video' ? (
-                  <video src={mediaUrl} muted playsInline controls className="max-h-[160px] w-full object-cover" />
+                  <video
+                    src={mediaUrl}
+                    muted
+                    playsInline
+                    controls
+                    style={{ filter: getFilterCss(filterId) }}
+                    className="max-h-[160px] w-full object-cover"
+                  />
                 ) : (
-                  <img src={mediaUrl} alt="Preview" className="max-h-[160px] w-full object-cover" />
+                  <img
+                    src={mediaUrl}
+                    alt="Preview"
+                    style={{ filter: getFilterCss(filterId) }}
+                    className="max-h-[160px] w-full object-cover"
+                  />
                 )}
                 <button
                   type="button"
@@ -812,6 +1087,30 @@ export function MeridianMomentsHub({
               </div>
             )}
 
+            {/* Filter Chips */}
+            <div className="mb-2.5">
+              <p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-[#384358] dark:text-[#B6B0A4]">
+                Filter
+              </p>
+              <div className="no-scrollbar flex gap-1.5 overflow-x-auto">
+                {POST_FILTERS.map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setFilterId(f.id)}
+                    className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                      filterId === f.id
+                        ? 'bg-[#161E2F] text-white dark:bg-[#B6B0A4] dark:text-[#1B1E23]'
+                        : 'bg-[#161E2F]/[0.06] text-[#384358] dark:bg-[#1B1E23] dark:text-[#B6B0A4]'
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Hobby Tags */}
             <div className="mb-2.5 flex flex-wrap gap-1.5">
               {['Daily Life', 'Photography', 'Gaming', 'Music', 'Fitness', 'Travel', 'Food'].map((tag) => (
                 <button
@@ -852,19 +1151,43 @@ export function MeridianMomentsHub({
               placeholder="Write about your day or hobby..."
               className="mb-2 h-10 w-full rounded-xl border border-[#161E2F]/[0.10] bg-[#161E2F]/[0.04] px-3 text-[13.5px] outline-none dark:border-white/[0.12] dark:bg-[#1B1E23] dark:text-[#F2F0EC]"
             />
-            <input
-              type="text"
-              value={location}
-              onChange={(e) => setLocation(e.target.value)}
-              placeholder="Location (optional)"
-              className="h-9 w-full rounded-xl border border-[#161E2F]/[0.10] bg-[#161E2F]/[0.04] px-3 text-[12.5px] outline-none dark:border-white/[0.12] dark:bg-[#1B1E23] dark:text-[#F2F0EC]"
-            />
+
+            <div className="mb-2 grid grid-cols-2 gap-2">
+              <input
+                type="text"
+                value={location}
+                onChange={(e) => setLocation(e.target.value)}
+                placeholder="Location"
+                className="h-9 rounded-xl border border-[#161E2F]/[0.10] bg-[#161E2F]/[0.04] px-3 text-[12.5px] outline-none dark:border-white/[0.12] dark:bg-[#1B1E23] dark:text-[#F2F0EC]"
+              />
+              <input
+                type="text"
+                value={songTag}
+                onChange={(e) => setSongTag(e.target.value)}
+                placeholder="Add song tag..."
+                className="h-9 rounded-xl border border-[#161E2F]/[0.10] bg-[#161E2F]/[0.04] px-3 text-[12.5px] outline-none dark:border-white/[0.12] dark:bg-[#1B1E23] dark:text-[#F2F0EC]"
+              />
+            </div>
+
+            <div className="no-scrollbar mb-3 flex gap-1.5 overflow-x-auto">
+              {SONG_PRESETS.map((song) => (
+                <button
+                  key={song}
+                  type="button"
+                  onClick={() => setSongTag(song)}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#161E2F]/[0.06] px-2.5 py-1 text-[10.5px] font-medium text-[#384358] dark:bg-[#1B1E23] dark:text-[#B6B0A4]"
+                >
+                  <Music className="h-2.5 w-2.5 text-[#10B981]" />
+                  <span>{song}</span>
+                </button>
+              ))}
+            </div>
 
             <button
               type="submit"
-              className="mt-3.5 flex h-11 w-full items-center justify-center rounded-full bg-[#161E2F] text-[13.5px] font-semibold text-white transition-transform active:scale-[0.98] dark:bg-[#B6B0A4] dark:text-[#1B1E23]"
+              className="flex h-11 w-full items-center justify-center rounded-full bg-[#161E2F] text-[13.5px] font-semibold text-white transition-transform active:scale-[0.98] dark:bg-[#B6B0A4] dark:text-[#1B1E23]"
             >
-              Publish Post
+              Publish {getAudienceMeta(audience).label} Post
             </button>
           </form>
         </div>
@@ -937,7 +1260,7 @@ export function MeridianMomentsHub({
         </div>
       )}
 
-      {/* Custom Accent Theme Picker Modal (Original Meridian = Default!) */}
+      {/* Custom Accent Theme Picker Modal */}
       {themesOpen && (
         <div
           role="dialog"
@@ -1031,6 +1354,7 @@ export function MeridianMomentsHub({
               loop
               playsInline
               muted={clipMuted}
+              style={{ filter: getFilterCss(activeClip.filterId) }}
               onClick={() => {
                 const v = clipVideoRef.current;
                 if (!v) return;
@@ -1070,6 +1394,12 @@ export function MeridianMomentsHub({
             <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent p-5 text-white">
               <p className="text-[13px] font-bold">{activeClip.authorName}</p>
               <p className="mt-1 text-[12.5px] opacity-90">{activeClip.caption}</p>
+              {activeClip.songTag && (
+                <p className="mt-1 inline-flex items-center gap-1 text-[11px] text-[#10B981]">
+                  <Music className="h-3 w-3" />
+                  <span>{activeClip.songTag}</span>
+                </p>
+              )}
             </div>
           </div>
         </div>
