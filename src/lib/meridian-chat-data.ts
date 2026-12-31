@@ -127,6 +127,10 @@ export interface DirectMessage {
   };
   isAiCoHost?: boolean;
   aiPrompt?: string;
+  /** Optimistic delivery tracking for instant messaging feedback. */
+  deliveryState?: 'sending' | 'sent' | 'seen' | 'failed';
+  /** Client-generated key used to reconcile optimistic messages with Firestore snapshots. */
+  clientTempId?: string;
 }
 
 export interface ConversationItem {

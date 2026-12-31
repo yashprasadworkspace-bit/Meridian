@@ -150,6 +150,8 @@ function messageFromSnapshot(
     reacted: value.reacted,
   }));
   const timestamp = timestampToIso(data.createdAt);
+  const isOutgoing = senderId === currentUserId && !isAiCoHost;
+  const isPendingWrite = snapshot.metadata.hasPendingWrites;
 
   return {
     id: snapshot.id,
@@ -163,11 +165,18 @@ function messageFromSnapshot(
           : 'Member',
     senderInitials:
       typeof data.senderInitials === 'string' ? data.senderInitials : undefined,
-    isOutgoing: senderId === currentUserId && !isAiCoHost,
+    isOutgoing,
     text: typeof data.text === 'string' ? data.text : '',
     timestamp,
     edited: data.edited === true,
-    read: false,
+    read: data.read === true,
+    deliveryState: isOutgoing
+      ? isPendingWrite
+        ? 'sending'
+        : data.read === true
+          ? 'seen'
+          : 'sent'
+      : undefined,
     reactions,
     replyTo:
       data.replyTo && typeof data.replyTo === 'object'
@@ -217,6 +226,7 @@ export function subscribeToMessages(
 
   return onSnapshot(
     messagesQuery,
+    { includeMetadataChanges: true },
     (snapshot) => {
       onData(snapshot.docs.map((item) => messageFromSnapshot(item, conversationId, currentUserId)));
     },

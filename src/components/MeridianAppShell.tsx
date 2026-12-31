@@ -575,6 +575,9 @@ export function MeridianAppShell({
   } | null>(null);
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const chatScrollRef = useRef<HTMLDivElement | null>(null);
+  const isNearBottomRef = useRef<boolean>(true);
+  const lastScrolledConvIdRef = useRef<string>('');
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const avatarInputRef = useRef<HTMLInputElement | null>(null);
   const toastTimerRef = useRef<number | null>(null);
@@ -662,18 +665,47 @@ export function MeridianAppShell({
 
   useEffect(() => {
     if (!currentUserId || !activeConvId) {
-      if (!activeConvId) setMessagesByConv({});
       return;
     }
 
     return subscribeToMessages(
       activeConvId,
       currentUserId,
-      (messages) =>
-        setMessagesByConv((current) => ({
-          ...current,
-          [activeConvId]: messages,
-        })),
+      (serverMessages) =>
+        setMessagesByConv((current) => {
+          const existing = current[activeConvId] ?? [];
+          const serverIds = new Set(serverMessages.map((m) => m.id));
+          // Keep optimistic/failed messages or local media/voice previews until confirmed by server
+          const remainingOptimistic = existing.filter((localMsg) => {
+            if (serverIds.has(localMsg.id)) return false;
+            const isLocalPending =
+              localMsg.id.startsWith('tmp-') &&
+              (localMsg.deliveryState === 'sending' || localMsg.deliveryState === 'failed');
+            const isLocalMedia =
+              localMsg.id.startsWith('tmp-') &&
+              Boolean(localMsg.media || localMsg.voiceDuration);
+            if (!isLocalPending && !isLocalMedia) return false;
+            // Reconcile against matching confirmed server message to prevent duplicates
+            if (localMsg.text && !localMsg.media && !localMsg.voiceDuration) {
+              const localTs = Date.parse(localMsg.timestamp) || 0;
+              const matchedOnServer = serverMessages.some((sm) => {
+                if (sm.isOutgoing !== localMsg.isOutgoing) return false;
+                if (sm.text !== localMsg.text) return false;
+                const serverTs = Date.parse(sm.timestamp) || localTs;
+                return Math.abs(serverTs - localTs) < 60_000;
+              });
+              if (matchedOnServer) return false;
+            }
+            return true;
+          });
+          return {
+            ...current,
+            [activeConvId]:
+              remainingOptimistic.length > 0
+                ? [...serverMessages, ...remainingOptimistic]
+                : serverMessages,
+          };
+        }),
       (error) => showToast(`Could not load messages: ${error.message}`)
     );
   }, [activeConvId, currentUserId, showToast]);
@@ -746,8 +778,36 @@ export function MeridianAppShell({
   }, [messagesByConv, activeConversation.id, chatSearchOpen, chatSearchQuery]);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    const convId = activeConversation.id;
+    if (!convId) {
+      lastScrolledConvIdRef.current = '';
+      return;
+    }
+    const isConvSwitch = lastScrolledConvIdRef.current !== convId;
+    const lastMsg = activeMessages[activeMessages.length - 1];
+    const shouldScroll = isConvSwitch || isNearBottomRef.current || Boolean(lastMsg?.isOutgoing);
+    if (!shouldScroll) return;
+
+    const behavior: ScrollBehavior = isConvSwitch ? 'auto' : 'smooth';
+    lastScrolledConvIdRef.current = convId;
+    const rafId = window.requestAnimationFrame(() => {
+      messagesEndRef.current?.scrollIntoView({ behavior, block: 'end' });
+    });
+    return () => window.cancelAnimationFrame(rafId);
   }, [activeConversation.id, activeMessages.length]);
+
+  // Keep latest message visible when Android soft keyboard opens
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.visualViewport) return;
+    const vv = window.visualViewport;
+    const onResize = () => {
+      if (isNearBottomRef.current && activeConversation.id) {
+        messagesEndRef.current?.scrollIntoView({ behavior: 'auto', block: 'end' });
+      }
+    };
+    vv.addEventListener('resize', onResize);
+    return () => vv.removeEventListener('resize', onResize);
+  }, [activeConversation.id]);
 
   const totalUnreadCount = useMemo(
     () => conversations.reduce((sum, c) => sum + c.unreadCount, 0),
@@ -946,16 +1006,22 @@ export function MeridianAppShell({
     ) => {
       if (!convId) return;
       const time = nowISO();
-      const previousConversation = conversations.find((conversation) => conversation.id === convId);
+      const tempId = `tmp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      const shouldSyncToServer = Boolean(
+        onSendMessage && partial.text?.trim() && !partial.media && !partial.voiceDuration
+      );
+      const isOutgoing = !partial.isAiCoHost;
       const newMsg: DirectMessage = {
-        id: `msg-${Date.now()}`,
+        id: tempId,
+        clientTempId: tempId,
         conversationId: convId,
-        senderId: profile.id,
+        senderId: currentUserId || profile.id,
         timestamp: time,
-        read: true,
+        read: false,
+        deliveryState: isOutgoing ? (shouldSyncToServer ? 'sending' : 'sent') : undefined,
         ...partial,
         senderName: (partial.senderName ?? profile.displayName) || 'You',
-        isOutgoing: !partial.isAiCoHost,
+        isOutgoing,
       };
       setMessagesByConv((prev) => ({
         ...prev,
@@ -966,52 +1032,122 @@ export function MeridianAppShell({
           c.id === convId
             ? {
                 ...c,
-                lastMessageSender: profile.id,
+                lastMessageSender: currentUserId || profile.id,
                 lastMessage: previewText,
-                lastMessageOutgoing: true,
-                lastMessageRead: true,
+                lastMessageOutgoing: isOutgoing,
+                lastMessageRead: false,
                 timeLabel: time,
                 unreadCount: 0,
               }
             : c
         )
       );
-      if (onSendMessage && partial.text?.trim() && !partial.media && !partial.voiceDuration) {
+      if (shouldSyncToServer && onSendMessage && partial.text) {
         void Promise.resolve(
-            onSendMessage({
-              conversationId: convId,
-              text: partial.text,
-              senderName: newMsg.senderName,
-              replyTo: partial.replyTo,
-              isAiCoHost: partial.isAiCoHost,
-              aiPrompt: partial.aiPrompt,
-            })
-        ).catch((error: unknown) => {
-            setMessagesByConv((prev) => ({
-              ...prev,
-              [convId]: (prev[convId] ?? []).filter((message) => message.id !== newMsg.id),
-            }));
-            setConversations((prev) =>
-              prev.map((conversation) =>
-                conversation.id === convId && conversation.lastMessage === previewText
-                  ? {
-                      ...conversation,
-                      lastMessageSender: previousConversation?.lastMessageSender,
-                      lastMessage: previousConversation?.lastMessage ?? 'No messages yet',
-                      lastMessageOutgoing: previousConversation?.lastMessageOutgoing ?? false,
-                      lastMessageRead: previousConversation?.lastMessageRead ?? false,
-                      timeLabel: previousConversation?.timeLabel ?? '',
-                    }
-                  : conversation
-              )
-            );
+          onSendMessage({
+            conversationId: convId,
+            text: partial.text,
+            senderName: newMsg.senderName,
+            replyTo: partial.replyTo,
+            isAiCoHost: partial.isAiCoHost,
+            aiPrompt: partial.aiPrompt,
+          })
+        )
+          .then((serverId) => {
+            setMessagesByConv((prev) => {
+              const list = prev[convId];
+              if (!list) return prev;
+              const nextServerId = typeof serverId === 'string' && serverId ? serverId : null;
+              // If snapshot already delivered the server doc, drop the temp duplicate
+              if (nextServerId && list.some((m) => m.id === nextServerId)) {
+                return { ...prev, [convId]: list.filter((m) => m.id !== tempId) };
+              }
+              return {
+                ...prev,
+                [convId]: list.map((m) =>
+                  m.id === tempId
+                    ? {
+                        ...m,
+                        id: nextServerId ?? m.id,
+                        deliveryState: isOutgoing ? 'sent' : m.deliveryState,
+                      }
+                    : m
+                ),
+              };
+            });
+          })
+          .catch((error: unknown) => {
+            setMessagesByConv((prev) => {
+              const list = prev[convId];
+              if (!list) return prev;
+              return {
+                ...prev,
+                [convId]: list.map((m) =>
+                  m.id === tempId ? { ...m, deliveryState: 'failed' } : m
+                ),
+              };
+            });
             showToast(
-              `Could not send message: ${error instanceof Error ? error.message : 'Please try again.'}`
+              `Message not sent: ${error instanceof Error ? error.message : 'Tap Retry to send again.'}`
             );
-        });
+          });
       }
     },
-    [conversations, onSendMessage, profile.displayName, profile.id, showToast]
+    [currentUserId, onSendMessage, profile.displayName, profile.id, showToast]
+  );
+
+  const handleRetryMessage = useCallback(
+    (msg: DirectMessage) => {
+      if (!onSendMessage || !msg.text?.trim()) return;
+      const convId = msg.conversationId || activeConversation.id;
+      if (!convId) return;
+      triggerHaptic(8);
+      setMessagesByConv((prev) => ({
+        ...prev,
+        [convId]: (prev[convId] ?? []).map((m) =>
+          m.id === msg.id ? { ...m, deliveryState: 'sending' } : m
+        ),
+      }));
+      void Promise.resolve(
+        onSendMessage({
+          conversationId: convId,
+          text: msg.text,
+          senderName: msg.senderName,
+          replyTo: msg.replyTo,
+          isAiCoHost: msg.isAiCoHost,
+          aiPrompt: msg.aiPrompt,
+        })
+      )
+        .then((serverId) => {
+          setMessagesByConv((prev) => {
+            const list = prev[convId] ?? [];
+            const nextServerId = typeof serverId === 'string' && serverId ? serverId : null;
+            if (nextServerId && list.some((m) => m.id === nextServerId)) {
+              return { ...prev, [convId]: list.filter((m) => m.id !== msg.id) };
+            }
+            return {
+              ...prev,
+              [convId]: list.map((m) =>
+                m.id === msg.id
+                  ? { ...m, id: nextServerId ?? m.id, deliveryState: 'sent' }
+                  : m
+              ),
+            };
+          });
+        })
+        .catch((error: unknown) => {
+          setMessagesByConv((prev) => ({
+            ...prev,
+            [convId]: (prev[convId] ?? []).map((m) =>
+              m.id === msg.id ? { ...m, deliveryState: 'failed' } : m
+            ),
+          }));
+          showToast(
+            `Retry failed: ${error instanceof Error ? error.message : 'Check connection and try again.'}`
+          );
+        });
+    },
+    [activeConversation.id, onSendMessage, showToast]
   );
 
   const handleSendText = (e?: React.FormEvent) => {
@@ -3361,6 +3497,12 @@ export function MeridianAppShell({
             )}
 
           <div
+            ref={chatScrollRef}
+            onScroll={(e) => {
+              const el = e.currentTarget;
+              const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+              isNearBottomRef.current = distanceFromBottom < 140;
+            }}
             className={`meridian-scroll-subtle relative z-10 flex-1 overflow-y-auto px-4 pb-4 pt-9 transition-opacity duration-200 sm:px-6 ${
               showActiveChatLockOverlay ? 'pointer-events-none select-none opacity-40' : ''
             }`}
@@ -4002,10 +4144,38 @@ export function MeridianAppShell({
                                   <p>{renderMessageWithMentions(msg.text, accentMeta.outgoingMentionClass)}</p>
                                   <span
                                     title={formatExactDateTime(msg.timestamp)}
-                                    className="mt-1 flex items-center justify-end gap-1 text-[10px] tabular-nums opacity-70"
+                                    className="mt-1 flex items-center justify-end gap-1 text-[10px] tabular-nums opacity-75"
                                   >
                                     <span>{formatExactTime(msg.timestamp)}</span>
                                     {msg.edited && <span>(edited)</span>}
+                                    {msg.deliveryState === 'sending' ? (
+                                      <span
+                                        aria-label="Sending"
+                                        className="inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-current opacity-80"
+                                      />
+                                    ) : msg.deliveryState === 'failed' ? (
+                                      <button
+                                        type="button"
+                                        onClick={(ev) => {
+                                          ev.stopPropagation();
+                                          handleRetryMessage(msg);
+                                        }}
+                                        className="ml-0.5 inline-flex items-center gap-0.5 rounded-full bg-rose-500/20 px-1.5 py-0.5 text-[9.5px] font-semibold text-rose-200 hover:bg-rose-500/35"
+                                      >
+                                        <RotateCcw className="h-2.5 w-2.5" />
+                                        Retry
+                                      </button>
+                                    ) : msg.deliveryState === 'seen' || msg.read ? (
+                                      <CheckCheck
+                                        aria-label="Seen"
+                                        className="h-3 w-3 text-[#34D399]"
+                                      />
+                                    ) : (
+                                      <Check
+                                        aria-label="Sent"
+                                        className="h-3 w-3 opacity-85"
+                                      />
+                                    )}
                                   </span>
                                 </div>
                               ) : null}
